@@ -125,10 +125,16 @@
       background-color: #ffffff !important;
       border-color: #e4e4e7 !important;
     }
-    html[data-theme="light"] #themeToggle {
-      background-color: #ffffff !important;
+    #themeToggleGroup [aria-pressed="true"] {
+      background-color: #e6007e;
+      color: #ffffff;
+    }
+    html[data-theme="light"] #themeToggleGroup {
+      background-color: #f4f4f5 !important;
       border-color: #d4d4d8 !important;
-      color: #3f3f46 !important;
+    }
+    html[data-theme="light"] #themeToggleGroup button:not([aria-pressed="true"]) {
+      color: #52525b !important;
     }
     html[data-theme="light"] .swal2-popup {
       background: #ffffff !important;
@@ -157,11 +163,14 @@
 
   <!-- HEADER FULL DARI KIRI KE KANAN (TEMA DARK & LOGO ADVAN FULL) -->
   <header class="w-full bg-[#0a0b12] border-b border-[#1c1f2e] relative">
-    <div class="w-full max-w-5xl mx-auto flex justify-end px-4 pt-3">
-      <button type="button" id="themeToggle" aria-label="Aktifkan tema terang" aria-pressed="false"
-        class="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#2b3044] bg-[#12141e] text-zinc-200 hover:border-advan-pink transition">
-        <i id="themeToggleIcon" class="fa-solid fa-sun text-advan-pink" aria-hidden="true"></i>
-      </button>
+    <div class="w-full flex justify-start px-4 pt-3">
+      <div id="themeToggleGroup" role="group" aria-label="Pilih tema"
+        class="inline-flex items-center gap-1 rounded-full border border-[#2b3044] bg-[#12141e] p-1">
+        <button type="button" id="themeDarkButton" aria-pressed="false"
+          class="rounded-full px-3 py-1.5 text-xs font-semibold text-zinc-300 transition hover:text-white">Dark</button>
+        <button type="button" id="themeLightButton" aria-pressed="false"
+          class="rounded-full px-3 py-1.5 text-xs font-semibold text-zinc-300 transition hover:text-white">Light</button>
+      </div>
     </div>
 
     <!-- Header Logo Advan Penuh dari Kiri ke Kanan & Teks VANCARE di Bawahnya -->
@@ -464,15 +473,14 @@
 
   <!-- JAVASCRIPT FRONTEND (KATEGORI PRODUK & UPLOAD 200MB) -->
   <script>
-    const themeToggle = document.getElementById('themeToggle');
-    const themeToggleIcon = document.getElementById('themeToggleIcon');
+    const themeDarkButton = document.getElementById('themeDarkButton');
+    const themeLightButton = document.getElementById('themeLightButton');
 
     function setTheme(theme, persist = true) {
       const isLight = theme === 'light';
       document.documentElement.dataset.theme = isLight ? 'light' : 'dark';
-      themeToggle.setAttribute('aria-pressed', String(isLight));
-      themeToggle.setAttribute('aria-label', `Aktifkan tema ${isLight ? 'gelap' : 'terang'}`);
-      themeToggleIcon.className = `fa-solid ${isLight ? 'fa-moon' : 'fa-sun'} text-advan-pink`;
+      themeDarkButton.setAttribute('aria-pressed', String(!isLight));
+      themeLightButton.setAttribute('aria-pressed', String(isLight));
 
       if (persist) {
         try {
@@ -484,9 +492,8 @@
     }
 
     setTheme(document.documentElement.dataset.theme || 'dark', false);
-    themeToggle.addEventListener('click', () => {
-      setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
-    });
+    themeDarkButton.addEventListener('click', () => setTheme('dark'));
+    themeLightButton.addEventListener('click', () => setTheme('light'));
 
     let vancareTurnstileId = null;
     let vancareTurnstileToken = '';
