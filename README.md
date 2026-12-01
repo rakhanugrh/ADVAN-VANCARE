@@ -75,8 +75,8 @@ npm run dev
 ```
 
 ### 4. Buka di Browser
-- **Formulir Klaim Pelanggan:**
-- **Dashboard Admin VANCARE:** 
+- **Formulir Klaim Pelanggan:https://advan-vancare.vercel.app/ **
+- **Dashboard Admin VANCARE:https://advan-vancare.vercel.app/login ** 
 
 ---
 
