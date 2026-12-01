@@ -44,6 +44,24 @@
   </script>
   <style>
     :root { color-scheme: light; }
+    #themeToggleGroup button {
+      transition: background-color 220ms ease, color 220ms ease, box-shadow 220ms ease, transform 220ms ease;
+    }
+    #themeToggleGroup button[aria-pressed="true"] {
+      background-color: #e6007e;
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(230, 0, 126, 0.3);
+      transform: scale(1.04);
+    }
+    body.theme-transitioning,
+    body.theme-transitioning * {
+      transition: background-color 320ms ease, color 320ms ease, border-color 320ms ease, box-shadow 320ms ease !important;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #themeToggleGroup button,
+      body.theme-transitioning,
+      body.theme-transitioning * { transition: none !important; }
+    }
     body.theme-dark { color-scheme: dark; }
     body.theme-dark {
       background: #090a0f !important;
@@ -137,12 +155,13 @@
           <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
           <span>Form Pelanggan</span>
         </a>
-        <button id="themeToggleBtn" type="button" onclick="toggleTheme()" title="Ganti tema"
-          aria-label="Ganti tema terang atau gelap"
-          class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-md transition flex items-center gap-1.5 border border-slate-700">
-          <i id="themeToggleIcon" class="fa-solid fa-moon text-[11px]"></i>
-          <span id="themeToggleText" class="hidden sm:inline">Gelap</span>
-        </button>
+        <div id="themeToggleGroup" role="group" aria-label="Pilih tema"
+          class="text-xs bg-slate-800 p-1 rounded-full border border-slate-700 inline-flex items-center gap-0.5">
+          <button id="themeDarkButton" type="button" aria-pressed="false"
+            class="px-3 py-1.5 rounded-full font-semibold text-slate-200">Dark</button>
+          <button id="themeLightButton" type="button" aria-pressed="false"
+            class="px-3 py-1.5 rounded-full font-semibold text-slate-200">Light</button>
+        </div>
         <button id="refreshBtn" onclick="manualRefresh()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white px-3 py-1.5 rounded-md transition flex items-center gap-1.5 border border-slate-700">
           <i class="fa-solid fa-rotate text-[11px]" id="refreshIcon"></i>
           <span id="refreshText">Refresh</span>
@@ -305,27 +324,34 @@
     let secondsUntilRefresh = 30;
     let autoRefreshIntervalId = null;
     let countdownIntervalId = null;
+    let themeTransitionTimeoutId = null;
 
-    function applyTheme(theme) {
+    function applyTheme(theme, animate = true) {
       const isDark = theme === 'dark';
+      if (themeTransitionTimeoutId) {
+        clearTimeout(themeTransitionTimeoutId);
+        themeTransitionTimeoutId = null;
+      }
+      if (animate) {
+        document.body.classList.add('theme-transitioning');
+        themeTransitionTimeoutId = window.setTimeout(() => {
+          document.body.classList.remove('theme-transitioning');
+          themeTransitionTimeoutId = null;
+        }, 350);
+      } else {
+        document.body.classList.remove('theme-transitioning');
+      }
+
       document.body.classList.toggle('theme-dark', isDark);
       document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
       localStorage.setItem('vancare_admin_theme', isDark ? 'dark' : 'light');
-
-      const icon = document.getElementById('themeToggleIcon');
-      const text = document.getElementById('themeToggleText');
-      if (icon) {
-        icon.className = isDark ? 'fa-solid fa-sun text-[11px]' : 'fa-solid fa-moon text-[11px]';
-      }
-      if (text) text.textContent = isDark ? 'Terang' : 'Gelap';
+      document.getElementById('themeDarkButton').setAttribute('aria-pressed', String(isDark));
+      document.getElementById('themeLightButton').setAttribute('aria-pressed', String(!isDark));
     }
 
-    function toggleTheme() {
-      const isDark = document.body.classList.contains('theme-dark');
-      applyTheme(isDark ? 'light' : 'dark');
-    }
-
-    applyTheme(localStorage.getItem('vancare_admin_theme') === 'dark' ? 'dark' : 'light');
+    applyTheme(localStorage.getItem('vancare_admin_theme') === 'dark' ? 'dark' : 'light', false);
+    document.getElementById('themeDarkButton').addEventListener('click', () => applyTheme('dark'));
+    document.getElementById('themeLightButton').addEventListener('click', () => applyTheme('light'));
 
     document.addEventListener('click', e => {
       const driveFileButton = e.target.closest('[data-drive-file-id]');
