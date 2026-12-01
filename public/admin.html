@@ -583,6 +583,21 @@
       renderTable();
     }
 
+    function formatReceivedAt(value) {
+      if (!value) return '-';
+      const receivedAt = new Date(value);
+      if (Number.isNaN(receivedAt.getTime())) return '-';
+
+      return receivedAt.toLocaleString('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      });
+    }
+
     function renderTable() {
       const tbody = document.getElementById('claimsTableBody');
       const tableCount = document.getElementById('tableCount');
@@ -653,9 +668,7 @@
           ? `<div class="flex items-center justify-center gap-1">${mediaBtns.join('')}</div>`
           : '<span class="text-slate-400 text-[11px]">-</span>';
 
-        const dateStr = c.created_at ? new Date(c.created_at).toLocaleDateString('id-ID', {
-          day: '2-digit', month: 'short', year: 'numeric'
-        }) : '-';
+        const receivedAt = formatReceivedAt(c.created_at);
 
         return `
           <tr data-claim-id="${escapeHtml(c.id)}"
@@ -669,7 +682,7 @@
                   <i class="fa-regular fa-copy text-[11px]"></i>
                 </button>
               </div>
-              <div class="text-[10px] text-slate-400">${dateStr}</div>
+              <div class="text-[10px] text-slate-400"><i class="fa-regular fa-clock mr-1"></i>Diterima ${receivedAt}</div>
             </td>
 
             <!-- Pelanggan -->
@@ -937,8 +950,8 @@
               <span class="text-slate-700">${escapeHtml(claim.purchase_date || '-')}</span>
             </div>
             <div>
-              <span class="text-slate-400 block text-[10px]">Waktu Pengajuan</span>
-              <span class="text-slate-700">${new Date(claim.created_at).toLocaleString('id-ID')}</span>
+              <span class="text-slate-400 block text-[10px]">Waktu Diterima</span>
+              <span class="text-slate-700">${formatReceivedAt(claim.created_at)}</span>
             </div>
           </div>
         </div>
@@ -1098,7 +1111,7 @@
 
         const separator = ';';
         const headers = [
-          'No', 'No Tiket', 'Tanggal Klaim', 'Nama Pelanggan', 'Email',
+          'No', 'No Tiket', 'Waktu Diterima', 'Nama Pelanggan', 'Email',
           'No WhatsApp / HP', 'Alamat Lengkap', 'Kategori Produk',
           'Tipe / Model Produk', 'Serial Number / IMEI', 'Tanggal Pembelian',
           'Deskripsi Kendala', 'Status Klaim', 'Link Bukti Foto', 'Link Bukti Video'
@@ -1107,9 +1120,7 @@
         const csvRows = ['sep=;', headers.join(separator)];
 
         result.data.forEach((c, index) => {
-          const tglKlaim = c.created_at
-            ? new Date(c.created_at).toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' })
-            : '-';
+          const waktuDiterima = formatReceivedAt(c.created_at);
 
           const phoneFormatted = c.customer_phone ? `'${c.customer_phone}` : '-';
           const snFormatted = c.serial_number ? `'${c.serial_number}` : '-';
@@ -1117,7 +1128,7 @@
           const row = [
             index + 1,
             c.ticket_number || '-',
-            tglKlaim,
+            waktuDiterima,
             c.customer_name || '-',
             c.customer_email || '-',
             phoneFormatted,
