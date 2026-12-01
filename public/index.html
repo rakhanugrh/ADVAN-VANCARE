@@ -57,16 +57,115 @@
       border-color: #e6007e;
       background-color: rgba(230, 0, 126, 0.05);
     }
+
+    html[data-theme="light"] body {
+      background-color: #f4f5f8 !important;
+      color: #18181b !important;
+    }
+    html[data-theme="light"] header {
+      background-color: #ffffff !important;
+      border-color: #e4e4e7 !important;
+    }
+    html[data-theme="light"] header > .header-banner {
+      background: linear-gradient(to bottom, #ffffff, #f4f5f8) !important;
+    }
+    html[data-theme="light"] .dark-card {
+      background: #ffffff;
+      border-color: #e4e4e7;
+      box-shadow: 0 20px 40px -15px rgba(24, 24, 27, 0.12);
+    }
+    html[data-theme="light"] .text-white {
+      color: #18181b !important;
+    }
+    html[data-theme="light"] .text-zinc-100,
+    html[data-theme="light"] .text-zinc-200,
+    html[data-theme="light"] .text-zinc-300 {
+      color: #3f3f46 !important;
+    }
+    html[data-theme="light"] .text-zinc-400,
+    html[data-theme="light"] .text-zinc-500 {
+      color: #71717a !important;
+    }
+    html[data-theme="light"] .bg-advan-pink.text-white,
+    html[data-theme="light"] .bg-advan-pink .text-white {
+      color: #ffffff !important;
+    }
+    html[data-theme="light"] .border-b {
+      border-color: #e4e4e7 !important;
+    }
+    html[data-theme="light"] input:not([type="checkbox"]):not([type="file"]),
+    html[data-theme="light"] textarea,
+    html[data-theme="light"] select {
+      color-scheme: light;
+      background-color: #ffffff !important;
+      border-color: #d4d4d8 !important;
+      color: #18181b !important;
+    }
+    html[data-theme="light"] input::placeholder,
+    html[data-theme="light"] textarea::placeholder {
+      color: #a1a1aa !important;
+    }
+    html[data-theme="light"] .dropzone-box {
+      background-color: #fafafa !important;
+      border-color: #d4d4d8;
+    }
+    html[data-theme="light"] .dropzone-box:hover {
+      background-color: #f4f4f5 !important;
+    }
+    html[data-theme="light"] #photoPreview,
+    html[data-theme="light"] #videoPreview {
+      background-color: #f4f4f5 !important;
+      border-color: #d4d4d8 !important;
+    }
+    html[data-theme="light"] .terms-box {
+      background-color: #f4f4f5 !important;
+      border-color: #e4e4e7 !important;
+    }
+    html[data-theme="light"] footer {
+      background-color: #ffffff !important;
+      border-color: #e4e4e7 !important;
+    }
+    html[data-theme="light"] #themeToggle {
+      background-color: #ffffff !important;
+      border-color: #d4d4d8 !important;
+      color: #3f3f46 !important;
+    }
+    html[data-theme="light"] .swal2-popup {
+      background: #ffffff !important;
+      color: #18181b !important;
+    }
+    html[data-theme="light"] .swal2-title,
+    html[data-theme="light"] .swal2-html-container {
+      color: #18181b !important;
+    }
+    html[data-theme="light"] .swal2-html-container [class*="bg-[#1c1f2e]"] {
+      background-color: #f4f4f5 !important;
+      border-color: #d4d4d8 !important;
+    }
   </style>
+  <script>
+    try {
+      const savedTheme = localStorage.getItem('vancare-user-theme');
+      document.documentElement.dataset.theme = savedTheme === 'light' ? 'light' : 'dark';
+    } catch (error) {
+      document.documentElement.dataset.theme = 'dark';
+      console.warn('Preferensi tema tidak dapat dibaca:', error);
+    }
+  </script>
 </head>
 <body class="bg-[#090a0f] text-zinc-100 font-sans antialiased min-h-screen flex flex-col justify-between">
 
   <!-- HEADER FULL DARI KIRI KE KANAN (TEMA DARK & LOGO ADVAN FULL) -->
   <header class="w-full bg-[#0a0b12] border-b border-[#1c1f2e] relative">
-    
+    <div class="w-full max-w-5xl mx-auto flex justify-end px-4 pt-3">
+      <button type="button" id="themeToggle" aria-label="Aktifkan tema terang" aria-pressed="false"
+        class="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#2b3044] bg-[#12141e] text-zinc-200 hover:border-advan-pink transition">
+        <i id="themeToggleIcon" class="fa-solid fa-sun text-advan-pink" aria-hidden="true"></i>
+      </button>
+    </div>
 
     <!-- Header Logo Advan Penuh dari Kiri ke Kanan & Teks VANCARE di Bawahnya -->
-    <div class="w-full py-8 sm:py-10 px-4 bg-gradient-to-b from-[#0e1018] to-[#090a0f]">
+    <div class="header-banner w-full py-8 sm:py-10 px-4 bg-gradient-to-b from-[#0e1018] to-[#090a0f]">
       <div class="w-full max-w-5xl mx-auto flex flex-col items-center justify-center text-center">
         
         <!-- Logo Advan Header Full Width & Dominan (Gambar Unggahan Asli 1024x412 Transparan) -->
@@ -326,7 +425,7 @@
         </div>
 
         <!-- SYARAT & KETENTUAN (DARK THEME) -->
-        <div class="bg-[#161824] border border-[#252a3d] p-3.5 rounded-xl text-xs text-zinc-400">
+        <div class="terms-box bg-[#161824] border border-[#252a3d] p-3.5 rounded-xl text-xs text-zinc-400">
           <label class="flex items-start gap-2.5 cursor-pointer">
             <input type="checkbox" id="terms" required class="mt-0.5 rounded text-advan-pink focus:ring-advan-pink w-4 h-4 accent-advan-pink">
             <span>
@@ -365,6 +464,30 @@
 
   <!-- JAVASCRIPT FRONTEND (KATEGORI PRODUK & UPLOAD 200MB) -->
   <script>
+    const themeToggle = document.getElementById('themeToggle');
+    const themeToggleIcon = document.getElementById('themeToggleIcon');
+
+    function setTheme(theme, persist = true) {
+      const isLight = theme === 'light';
+      document.documentElement.dataset.theme = isLight ? 'light' : 'dark';
+      themeToggle.setAttribute('aria-pressed', String(isLight));
+      themeToggle.setAttribute('aria-label', `Aktifkan tema ${isLight ? 'gelap' : 'terang'}`);
+      themeToggleIcon.className = `fa-solid ${isLight ? 'fa-moon' : 'fa-sun'} text-advan-pink`;
+
+      if (persist) {
+        try {
+          localStorage.setItem('vancare-user-theme', isLight ? 'light' : 'dark');
+        } catch (error) {
+          console.warn('Preferensi tema tidak dapat disimpan:', error);
+        }
+      }
+    }
+
+    setTheme(document.documentElement.dataset.theme || 'dark', false);
+    themeToggle.addEventListener('click', () => {
+      setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+    });
+
     let vancareTurnstileId = null;
     let vancareTurnstileToken = '';
 
