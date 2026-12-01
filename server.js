@@ -860,7 +860,12 @@ app.post('/api/drive/init-upload', driveUploadLimiter, async (req, res) => {
 
     return res.json({ success: true, ...session });
   } catch (err) {
-    console.error('[Drive Init Upload Error]:', err.message);
+    console.error('[Drive Init Upload Error]:', {
+      message: err?.message,
+      response: err?.response?.data,
+      code: err?.code,
+      stack: err?.stack
+    });
     return res.status(500).json({ success: false, message: err.message });
   }
 });

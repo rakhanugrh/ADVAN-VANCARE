@@ -20,28 +20,39 @@ const ALLOWED_CLAIM_MIME_TYPES = [
 ];
 
 /**
- * Inisialisasi Google Drive Client menggunakan OAuth2 (Akun Google Pribadi)
+ * Membuat OAuth2 client Google Drive dari kredensial environment yang sudah dinormalisasi.
  */
-function getDriveClient() {
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-  const refreshToken = process.env.GOOGLE_REFRESH_TOKEN;
+function createOAuth2Client() {
+  const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
+  const clientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
+  const refreshToken = (process.env.GOOGLE_REFRESH_TOKEN || '').trim();
 
   if (!clientId || !clientSecret || !refreshToken) {
-    console.warn('[Google Drive] GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, atau GOOGLE_REFRESH_TOKEN belum lengkap di .env. Mode lokal fallback aktif.');
     return null;
   }
 
-  try {
-    const oauth2Client = new google.auth.OAuth2(
-      clientId,
-      clientSecret,
-      'https://developers.google.com/oauthplayground'
-    );
+  const oauth2Client = new google.auth.OAuth2(
+    clientId,
+    clientSecret,
+    'https://developers.google.com/oauthplayground'
+  );
+  oauth2Client.setCredentials({
+    refresh_token: refreshToken
+  });
 
-    oauth2Client.setCredentials({
-      refresh_token: refreshToken
-    });
+  return oauth2Client;
+}
+
+/**
+ * Inisialisasi Google Drive Client menggunakan OAuth2 (Akun Google Pribadi)
+ */
+function getDriveClient() {
+  try {
+    const oauth2Client = createOAuth2Client();
+    if (!oauth2Client) {
+      console.warn('[Google Drive] GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, atau GOOGLE_REFRESH_TOKEN belum lengkap di .env. Mode lokal fallback aktif.');
+      return null;
+    }
 
     return google.drive({ version: 'v3', auth: oauth2Client });
   } catch (err) {
@@ -151,24 +162,15 @@ async function uploadFileToDrive(file) {
  * Membuat Resumable Upload Session URL langsung ke Google Drive
  */
 async function createResumableSession({ fileName, mimeType, fileSize, fileType, origin }) {
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-  const refreshToken = process.env.GOOGLE_REFRESH_TOKEN;
+  const oauth2Client = createOAuth2Client();
   const folderId = process.env.GOOGLE_DRIVE_FOLDER_ID &&
     process.env.GOOGLE_DRIVE_FOLDER_ID !== 'your_google_drive_folder_id_here'
     ? process.env.GOOGLE_DRIVE_FOLDER_ID
     : null;
 
-  if (!clientId || !clientSecret || !refreshToken) {
+  if (!oauth2Client) {
     throw new Error('Integrasi Google Drive belum dikonfigurasi. Lengkapi GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, dan GOOGLE_REFRESH_TOKEN.');
   }
-
-  const oauth2Client = new google.auth.OAuth2(
-    clientId,
-    clientSecret,
-    'https://developers.google.com/oauthplayground'
-  );
-  oauth2Client.setCredentials({ refresh_token: refreshToken });
 
   const uploadToken = crypto.randomBytes(32).toString('hex');
   let token;
