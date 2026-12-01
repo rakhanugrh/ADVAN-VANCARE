@@ -106,7 +106,7 @@ npm run dev
 
 ## ⚡ Fitur Utama
 
-- **Validasi Lengkap & Upload Drag-and-Drop:** Pelanggan dapat mengunggah foto maupun rekaman video kendala hingga 50MB.
+- **Validasi Lengkap & Upload Drag-and-Drop:** Pelanggan dapat mengunggah foto maupun rekaman video kendala hingga 200MB.
 - **Generate Tiket Unik Otomatis:** Format standar `VC-YYYYMMDD-XXXX`.
 - **Sekali Klik Approve (One-Click Approval):** Admin cukup menekan 1 tombol untuk menyetujui klaim, otomatis mengupdate status di database dan mengirimkan email instruksi pengiriman/servis ke pelanggan.
 - **Preview Media Drive:** Link langsung ke file di Google Drive untuk mempermudah pengecekan teknisi.
