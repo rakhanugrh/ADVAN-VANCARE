@@ -348,6 +348,22 @@ async function getClaimById(idOrTicket) {
  * Update workflow internal klaim tanpa mengirim notifikasi pelanggan.
  */
 async function updateInternalWorkflow(idOrTicket, workflow) {
+  function throwWorkflowConflict(message) {
+    const error = new Error(message);
+    error.statusCode = 409;
+    throw error;
+  }
+
+  function getTechnicianCheckRestriction(claim) {
+    if (['Masuk Pengiriman', 'Diterima User'].includes(claim.internal_status)) {
+      return 'Klaim sudah masuk tahap pengiriman dan tidak dapat kembali ke Dicek Teknisi.';
+    }
+    if ((claim.status || '').toUpperCase() !== 'APPROVED') {
+      return 'Klaim harus di-approve terlebih dahulu sebelum dapat masuk ke Dicek Teknisi.';
+    }
+    return null;
+  }
+
   const updatedAt = new Date().toISOString();
   const updates = {
     internal_status: workflow.internal_status,
@@ -362,13 +378,37 @@ async function updateInternalWorkflow(idOrTicket, workflow) {
 
   if (supabase) {
     const table = await getTargetTable();
+    let currentQuery = supabase.from(table).select('id,status,internal_status');
+    currentQuery = applyIdOrTicketFilter(currentQuery, idOrTicket);
+    const { data: currentClaim, error: currentError } = await currentQuery.maybeSingle();
+    if (currentError) throw currentError;
+    if (!currentClaim) return null;
+
+    const isTechnicianStage = workflow.internal_status === 'Dicek Teknisi';
+    const isAlreadyTechnicianStage = currentClaim.internal_status === 'Dicek Teknisi';
+    if (isTechnicianStage && !isAlreadyTechnicianStage) {
+      const restriction = getTechnicianCheckRestriction(currentClaim);
+      if (restriction) throwWorkflowConflict(restriction);
+    } else if (isTechnicianStage) {
+      delete updates.internal_status;
+    }
+
     let query = supabase.from(table).update(updates);
     query = applyIdOrTicketFilter(query, idOrTicket);
+    if (isTechnicianStage && !isAlreadyTechnicianStage) {
+      query = query
+        .ilike('status', 'APPROVED')
+        .neq('internal_status', 'Masuk Pengiriman')
+        .neq('internal_status', 'Diterima User');
+    }
 
     const { data, error } = await query.select();
     if (error) {
       console.error(`[Supabase Error] update internal workflow in ${table}:`, error.message);
       throw error;
+    }
+    if ((!data || data.length === 0) && isTechnicianStage && !isAlreadyTechnicianStage) {
+      throwWorkflowConflict('Status klaim berubah. Muat ulang dashboard sebelum mengubah workflow.');
     }
     return data && data.length > 0 ? normalizeClaimRow(data[0]) : null;
   }
@@ -377,6 +417,15 @@ async function updateInternalWorkflow(idOrTicket, workflow) {
   const cleanId = String(idOrTicket).trim();
   const index = claims.findIndex(c => String(c.id) === cleanId || c.ticket_number === cleanId);
   if (index === -1) return null;
+
+  const currentClaim = normalizeClaimRow(claims[index]);
+  const isTechnicianStage = workflow.internal_status === 'Dicek Teknisi';
+  if (isTechnicianStage && currentClaim.internal_status !== 'Dicek Teknisi') {
+    const restriction = getTechnicianCheckRestriction(currentClaim);
+    if (restriction) throwWorkflowConflict(restriction);
+  } else if (isTechnicianStage) {
+    delete updates.internal_status;
+  }
 
   Object.assign(claims[index], updates);
   writeLocalClaims(claims);

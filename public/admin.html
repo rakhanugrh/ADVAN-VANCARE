@@ -670,6 +670,7 @@
         const isPending = c.status === 'PENDING';
         const internalStatuses = ['Klaim Masuk', 'Dicek Teknisi', 'Masuk Pengiriman', 'Diterima User'];
         const internalStatus = internalStatuses.includes(c.internal_status) ? c.internal_status : 'Klaim Masuk';
+        const technicianCheckRestriction = getTechnicianCheckRestriction(c);
 
         // Badge Status Simpel
         let statusBadge = '';
@@ -759,8 +760,9 @@
               ${renderInternalStatusBadge(internalStatus)}
               <select data-internal-status-id="${escapeHtml(c.id)}"
                 aria-label="Ubah workflow internal ${escapeHtml(c.ticket_number)}"
+                title="${escapeHtml(technicianCheckRestriction)}"
                 class="mt-1 w-full rounded-md border border-slate-200 px-2 py-1 text-[10px]">
-                ${internalStatuses.map(status => `<option value="${escapeHtml(status)}" ${status === internalStatus ? 'selected' : ''}>${escapeHtml(status)}</option>`).join('')}
+                ${internalStatuses.map(status => `<option value="${escapeHtml(status)}" ${status === internalStatus ? 'selected' : ''} ${status === 'Dicek Teknisi' && technicianCheckRestriction && internalStatus !== status ? 'disabled' : ''}>${escapeHtml(status)}</option>`).join('')}
               </select>
             </td>
 
@@ -810,6 +812,16 @@
         'Diterima User': 'bg-emerald-50 text-emerald-700 border-emerald-200'
       };
       return `<span class="inline-block px-2 py-0.5 rounded border text-[10px] font-semibold ${classes[status] || classes['Klaim Masuk']}">${escapeHtml(status)}</span>`;
+    }
+
+    function getTechnicianCheckRestriction(claim) {
+      if (['Masuk Pengiriman', 'Diterima User'].includes(claim.internal_status)) {
+        return 'Klaim sudah masuk tahap pengiriman dan tidak dapat kembali ke Dicek Teknisi.';
+      }
+      if ((claim.status || '').toUpperCase() !== 'APPROVED') {
+        return 'Klaim harus di-approve terlebih dahulu sebelum dapat masuk ke Dicek Teknisi.';
+      }
+      return '';
     }
 
     async function updateInternalStatusInline(select) {
@@ -1037,8 +1049,9 @@
           <label class="block">
             <span class="text-slate-500 text-[10px] font-semibold block mb-1">Tahapan</span>
             <select id="internalWorkflowStatus" class="w-full rounded-lg border border-slate-200 px-3 py-2">
-              ${['Klaim Masuk', 'Dicek Teknisi', 'Masuk Pengiriman', 'Diterima User'].map(status => `<option value="${escapeHtml(status)}" ${(claim.internal_status || 'Klaim Masuk') === status ? 'selected' : ''}>${escapeHtml(status)}</option>`).join('')}
+              ${['Klaim Masuk', 'Dicek Teknisi', 'Masuk Pengiriman', 'Diterima User'].map(status => `<option value="${escapeHtml(status)}" ${(claim.internal_status || 'Klaim Masuk') === status ? 'selected' : ''} ${status === 'Dicek Teknisi' && getTechnicianCheckRestriction(claim) && (claim.internal_status || 'Klaim Masuk') !== status ? 'disabled' : ''}>${escapeHtml(status)}</option>`).join('')}
             </select>
+            ${getTechnicianCheckRestriction(claim) && claim.internal_status !== 'Dicek Teknisi' ? `<span class="text-[10px] text-amber-700 mt-1 block">${escapeHtml(getTechnicianCheckRestriction(claim))}</span>` : ''}
           </label>
           <label class="block">
             <span class="text-slate-500 text-[10px] font-semibold block mb-1">Catatan teknisi</span>

@@ -720,8 +720,10 @@ app.patch('/api/admin/claims/:id/internal-status', requireAdminAuth, async (req,
     }
     return res.json({ success: true, claim });
   } catch (error) {
-    console.error('[Admin API] Gagal memperbarui workflow internal:', error.message);
-    return res.status(500).json({
+    if (!error.statusCode || error.statusCode >= 500) {
+      console.error('[Admin API] Gagal memperbarui workflow internal:', error.message);
+    }
+    return res.status(error.statusCode || 500).json({
       success: false,
       message: 'Gagal memperbarui workflow internal: ' + error.message
     });
