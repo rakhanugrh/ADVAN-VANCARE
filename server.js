@@ -25,6 +25,7 @@ const {
   saveClaim,
   getAllClaims,
   getClaimById,
+  updateInternalWorkflow,
   approveClaim,
   rejectClaim,
   getStats
@@ -576,7 +577,10 @@ app.post('/api/claims', claimLimiter, upload.fields([
       drive_file_url: photoResult.webViewLink || videoResult.webViewLink,
       drive_file_name: photoResult.fileName || videoResult.fileName,
       is_google_drive: !!(photoResult.isGoogleDrive || videoResult.isGoogleDrive),
-      status: 'PENDING'
+      status: 'PENDING',
+      internal_status: 'Klaim Masuk',
+      technician_note: null,
+      tracking_number: null
     };
 
     // 3. Simpan ke database Supabase (atau fallback JSON)
@@ -594,7 +598,16 @@ app.post('/api/claims', claimLimiter, upload.fields([
       success: true,
       message: 'Permohonan klaim garansi VANCARE berhasil dikirim!',
       ticket_number: ticketNumber,
-      claim: savedClaim
+      claim: (() => {
+        const {
+          internal_status,
+          technician_note,
+          tracking_number,
+          status_updated_at,
+          ...publicClaim
+        } = savedClaim;
+        return publicClaim;
+      })()
     });
   } catch (error) {
     console.error('[Claim API] Error proses submit klaim:', error);
@@ -663,6 +676,54 @@ app.get('/api/claims/:id', requireAdminAuth, async (req, res) => {
     return res.status(500).json({
       success: false,
       message: error.message
+    });
+  }
+});
+
+/**
+ * Update workflow internal admin. Endpoint ini hanya menyimpan data dan tidak
+ * memicu email atau notifikasi pelanggan.
+ */
+app.patch('/api/admin/claims/:id/internal-status', requireAdminAuth, async (req, res) => {
+  const allowedStatuses = [
+    'Klaim Masuk',
+    'Dicek Teknisi',
+    'Masuk Pengiriman',
+    'Diterima User'
+  ];
+  const { internal_status, technician_note, tracking_number } = req.body || {};
+
+  if (!allowedStatuses.includes(internal_status)) {
+    return res.status(400).json({ success: false, message: 'Tahapan status internal tidak valid.' });
+  }
+  if (technician_note !== undefined &&
+      (technician_note !== null && (typeof technician_note !== 'string' || technician_note.length > 5000))) {
+    return res.status(400).json({ success: false, message: 'Catatan teknisi harus berupa teks maksimal 5000 karakter.' });
+  }
+  if (tracking_number !== undefined &&
+      (tracking_number !== null && (typeof tracking_number !== 'string' || tracking_number.length > 255))) {
+    return res.status(400).json({ success: false, message: 'Nomor resi harus berupa teks maksimal 255 karakter.' });
+  }
+
+  try {
+    const claim = await updateInternalWorkflow(req.params.id, {
+      internal_status,
+      technician_note: technician_note === undefined || technician_note === null
+        ? technician_note
+        : technician_note.trim(),
+      tracking_number: tracking_number === undefined || tracking_number === null
+        ? tracking_number
+        : tracking_number.trim()
+    });
+    if (!claim) {
+      return res.status(404).json({ success: false, message: 'Klaim tidak ditemukan.' });
+    }
+    return res.json({ success: true, claim });
+  } catch (error) {
+    console.error('[Admin API] Gagal memperbarui workflow internal:', error.message);
+    return res.status(500).json({
+      success: false,
+      message: 'Gagal memperbarui workflow internal: ' + error.message
     });
   }
 });

@@ -42,6 +42,50 @@ ALTER TABLE vancare_claims ADD COLUMN IF NOT EXISTS video_url TEXT;
 ALTER TABLE vancare_claims ADD COLUMN IF NOT EXISTS video_file_name VARCHAR(255);
 ALTER TABLE vancare_claims ADD COLUMN IF NOT EXISTS uploaded_files JSONB NOT NULL DEFAULT '[]'::jsonb;
 
+-- Kolom workflow internal admin. Backend dapat memakai salah satu tabel klaim ini.
+DO $$
+DECLARE
+    target_table TEXT;
+BEGIN
+    FOREACH target_table IN ARRAY ARRAY['claims', 'vancare_claims']
+    LOOP
+        IF to_regclass('public.' || target_table) IS NOT NULL THEN
+            EXECUTE format(
+                'ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS internal_status TEXT DEFAULT %L',
+                target_table, 'Klaim Masuk'
+            );
+            EXECUTE format(
+                'ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS technician_note TEXT',
+                target_table
+            );
+            EXECUTE format(
+                'ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS tracking_number TEXT',
+                target_table
+            );
+            EXECUTE format(
+                'ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS status_updated_at TIMESTAMPTZ DEFAULT NOW()',
+                target_table
+            );
+            EXECUTE format(
+                'UPDATE public.%I SET internal_status = %L WHERE internal_status IS NULL',
+                target_table, 'Klaim Masuk'
+            );
+            EXECUTE format(
+                'UPDATE public.%I SET status_updated_at = NOW() WHERE status_updated_at IS NULL',
+                target_table
+            );
+            EXECUTE format(
+                'ALTER TABLE public.%I ALTER COLUMN internal_status SET DEFAULT %L, ALTER COLUMN internal_status SET NOT NULL',
+                target_table, 'Klaim Masuk'
+            );
+            EXECUTE format(
+                'ALTER TABLE public.%I ALTER COLUMN status_updated_at SET DEFAULT NOW(), ALTER COLUMN status_updated_at SET NOT NULL',
+                target_table
+            );
+        END IF;
+    END LOOP;
+END $$;
+
 -- Indeks untuk pencarian cepat
 CREATE INDEX IF NOT EXISTS idx_vancare_ticket ON vancare_claims(ticket_number);
 CREATE INDEX IF NOT EXISTS idx_vancare_status ON vancare_claims(status);

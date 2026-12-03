@@ -123,6 +123,10 @@ function mapToClaimsTable(claimData) {
     nomor_seri: claimData.serial_number || claimData.nomor_seri || '',
     kendala: claimData.issue_description || claimData.kendala || '',
     status: claimData.status || 'Pending',
+    internal_status: claimData.internal_status || 'Klaim Masuk',
+    technician_note: claimData.technician_note || null,
+    tracking_number: claimData.tracking_number || null,
+    status_updated_at: claimData.status_updated_at || new Date().toISOString(),
     uploaded_files: Array.isArray(claimData.uploaded_files) ? claimData.uploaded_files : [],
     drive_links: driveLinks,
     created_at: claimData.created_at || new Date().toISOString()
@@ -153,6 +157,10 @@ function mapToVancareClaimsTable(claimData) {
     drive_file_name: claimData.drive_file_name || claimData.photo_file_name || claimData.video_file_name || null,
     is_google_drive: typeof claimData.is_google_drive === 'boolean' ? claimData.is_google_drive : false,
     status: claimData.status || 'PENDING',
+    internal_status: claimData.internal_status || 'Klaim Masuk',
+    technician_note: claimData.technician_note || null,
+    tracking_number: claimData.tracking_number || null,
+    status_updated_at: claimData.status_updated_at || new Date().toISOString(),
     created_at: claimData.created_at || new Date().toISOString()
   };
 }
@@ -182,6 +190,10 @@ function normalizeClaimRow(row) {
     purchase_date: row.purchase_date || null,
     issue_description: row.kendala || row.issue_description || '',
     status: (row.status || 'PENDING').toUpperCase(),
+    internal_status: row.internal_status || 'Klaim Masuk',
+    technician_note: row.technician_note || null,
+    tracking_number: row.tracking_number || null,
+    status_updated_at: row.status_updated_at || row.created_at || new Date().toISOString(),
     uploaded_files: uploadedFiles,
     drive_links: driveLinks,
     photo_url: photoUrl,
@@ -227,7 +239,11 @@ async function saveClaim(claimData) {
       ? String(claimData.purchase_date).trim()
       : getLocalDateString(),
     created_at: claimData.created_at || new Date().toISOString(),
-    status: claimData.status || 'PENDING'
+    status: claimData.status || 'PENDING',
+    internal_status: claimData.internal_status || 'Klaim Masuk',
+    technician_note: claimData.technician_note || null,
+    tracking_number: claimData.tracking_number || null,
+    status_updated_at: claimData.status_updated_at || new Date().toISOString()
   };
 
   if (supabase) {
@@ -326,6 +342,45 @@ async function getClaimById(idOrTicket) {
   const claims = readLocalClaims().map(normalizeClaimRow);
   const cleanId = String(idOrTicket).trim();
   return claims.find(c => String(c.id) === cleanId || c.ticket_number === cleanId) || null;
+}
+
+/**
+ * Update workflow internal klaim tanpa mengirim notifikasi pelanggan.
+ */
+async function updateInternalWorkflow(idOrTicket, workflow) {
+  const updatedAt = new Date().toISOString();
+  const updates = {
+    internal_status: workflow.internal_status,
+    status_updated_at: updatedAt
+  };
+  if (workflow.technician_note !== undefined) {
+    updates.technician_note = workflow.technician_note || null;
+  }
+  if (workflow.tracking_number !== undefined) {
+    updates.tracking_number = workflow.tracking_number || null;
+  }
+
+  if (supabase) {
+    const table = await getTargetTable();
+    let query = supabase.from(table).update(updates);
+    query = applyIdOrTicketFilter(query, idOrTicket);
+
+    const { data, error } = await query.select();
+    if (error) {
+      console.error(`[Supabase Error] update internal workflow in ${table}:`, error.message);
+      throw error;
+    }
+    return data && data.length > 0 ? normalizeClaimRow(data[0]) : null;
+  }
+
+  const claims = readLocalClaims();
+  const cleanId = String(idOrTicket).trim();
+  const index = claims.findIndex(c => String(c.id) === cleanId || c.ticket_number === cleanId);
+  if (index === -1) return null;
+
+  Object.assign(claims[index], updates);
+  writeLocalClaims(claims);
+  return normalizeClaimRow(claims[index]);
 }
 
 /**
@@ -443,6 +498,7 @@ module.exports = {
   saveClaim,
   getAllClaims,
   getClaimById,
+  updateInternalWorkflow,
   approveClaim,
   rejectClaim,
   getStats

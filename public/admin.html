@@ -270,14 +270,15 @@
               <th class="py-3 px-4">Produk & SN</th>
               <th class="py-3 px-4">Kendala</th>
               <th class="py-3 px-4 text-center">Bukti Media</th>
-              <th class="py-3 px-4 text-center">Status</th>
+              <th class="py-3 px-4 text-center">Status Klaim</th>
+              <th class="py-3 px-4 text-center">Workflow Internal</th>
               <th class="py-3 px-4 text-center">Aksi</th>
             </tr>
           </thead>
           <tbody id="claimsTableBody" class="divide-y divide-slate-100">
             <!-- Loading -->
             <tr>
-              <td colspan="7" class="py-10 text-center text-slate-400">
+              <td colspan="8" class="py-10 text-center text-slate-400">
                 <i class="fa-solid fa-spinner fa-spin text-lg mb-1 text-slate-400"></i>
                 <p>Memuat data klaim...</p>
               </td>
@@ -390,6 +391,10 @@
 
       const row = e.target.closest('#claimsTableBody tr[data-claim-id]');
       if (row) handleRowClick(e, row.dataset.claimId);
+    });
+    document.addEventListener('change', e => {
+      const internalStatusSelect = e.target.closest('[data-internal-status-id]');
+      if (internalStatusSelect) updateInternalStatusInline(internalStatusSelect);
     });
 
     document.addEventListener('DOMContentLoaded', async () => {
@@ -652,7 +657,7 @@
       if (filtered.length === 0) {
         tbody.innerHTML = `
           <tr>
-            <td colspan="7" class="py-8 text-center text-slate-400">
+            <td colspan="8" class="py-8 text-center text-slate-400">
               Tidak ada data klaim yang sesuai.
             </td>
           </tr>
@@ -663,6 +668,8 @@
       tbody.innerHTML = filtered.map(c => {
         const isApproved = c.status === 'APPROVED';
         const isPending = c.status === 'PENDING';
+        const internalStatuses = ['Klaim Masuk', 'Dicek Teknisi', 'Masuk Pengiriman', 'Diterima User'];
+        const internalStatus = internalStatuses.includes(c.internal_status) ? c.internal_status : 'Klaim Masuk';
 
         // Badge Status Simpel
         let statusBadge = '';
@@ -747,6 +754,16 @@
               ${statusBadge}
             </td>
 
+            <!-- Workflow Internal -->
+            <td class="py-3 px-4 text-center min-w-48">
+              ${renderInternalStatusBadge(internalStatus)}
+              <select data-internal-status-id="${escapeHtml(c.id)}"
+                aria-label="Ubah workflow internal ${escapeHtml(c.ticket_number)}"
+                class="mt-1 w-full rounded-md border border-slate-200 px-2 py-1 text-[10px]">
+                ${internalStatuses.map(status => `<option value="${escapeHtml(status)}" ${status === internalStatus ? 'selected' : ''}>${escapeHtml(status)}</option>`).join('')}
+              </select>
+            </td>
+
             <!-- Aksi (Tombol Approve & Tolak) -->
             <td class="py-3 px-4 text-center">
               <div class="flex items-center justify-center gap-1.5">
@@ -783,6 +800,55 @@
           </tr>
         `;
       }).join('');
+    }
+
+    function renderInternalStatusBadge(status) {
+      const classes = {
+        'Klaim Masuk': 'bg-blue-50 text-blue-700 border-blue-200',
+        'Dicek Teknisi': 'bg-amber-50 text-amber-700 border-amber-200',
+        'Masuk Pengiriman': 'bg-violet-50 text-violet-700 border-violet-200',
+        'Diterima User': 'bg-emerald-50 text-emerald-700 border-emerald-200'
+      };
+      return `<span class="inline-block px-2 py-0.5 rounded border text-[10px] font-semibold ${classes[status] || classes['Klaim Masuk']}">${escapeHtml(status)}</span>`;
+    }
+
+    async function updateInternalStatusInline(select) {
+      const claim = allClaims.find(c => String(c.id) === String(select.dataset.internalStatusId));
+      if (!claim) return;
+      select.disabled = true;
+      try {
+        const updatedClaim = await persistInternalWorkflow(claim.id, {
+          internal_status: select.value,
+          technician_note: claim.technician_note || '',
+          tracking_number: claim.tracking_number || ''
+        });
+        if (updatedClaim) {
+          Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Workflow internal diperbarui', showConfirmButton: false, timer: 1500 });
+        }
+      } catch (error) {
+        Swal.fire({ icon: 'error', title: 'Gagal memperbarui workflow', text: error.message });
+        renderTable();
+      }
+    }
+
+    async function persistInternalWorkflow(claimId, workflow) {
+      const response = await fetch(`/api/admin/claims/${encodeURIComponent(claimId)}/internal-status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
+        body: JSON.stringify(workflow)
+      });
+      if (response.status === 401) {
+        doLogout();
+        return null;
+      }
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || 'Terjadi kesalahan saat menyimpan workflow internal.');
+      }
+      const index = allClaims.findIndex(c => String(c.id) === String(claimId));
+      if (index !== -1) allClaims[index] = result.claim;
+      renderTable();
+      return result.claim;
     }
 
     /**
@@ -916,7 +982,7 @@
      */
     function handleRowClick(e, claimId) {
       // Abaikan jika yang diklik adalah tombol tindakan atau link dokumen
-      if (e.target.closest('button') || e.target.closest('a')) {
+      if (e.target.closest('button, a, select, input, textarea')) {
         return;
       }
       showDetail(claimId);
@@ -959,6 +1025,36 @@
             <span class="text-slate-700">${escapeHtml(claim.customer_address || '-')}</span>
           </div>
         </div>
+
+        <section class="bg-pink-50/20 border border-slate-200 rounded-lg p-3.5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h4 class="font-bold text-slate-800">Workflow Internal Admin</h4>
+              <p class="text-[10px] text-slate-500">Catatan dan resi ini hanya tersedia di dashboard admin.</p>
+            </div>
+            ${renderInternalStatusBadge(claim.internal_status || 'Klaim Masuk')}
+          </div>
+          <label class="block">
+            <span class="text-slate-500 text-[10px] font-semibold block mb-1">Tahapan</span>
+            <select id="internalWorkflowStatus" class="w-full rounded-lg border border-slate-200 px-3 py-2">
+              ${['Klaim Masuk', 'Dicek Teknisi', 'Masuk Pengiriman', 'Diterima User'].map(status => `<option value="${escapeHtml(status)}" ${(claim.internal_status || 'Klaim Masuk') === status ? 'selected' : ''}>${escapeHtml(status)}</option>`).join('')}
+            </select>
+          </label>
+          <label class="block">
+            <span class="text-slate-500 text-[10px] font-semibold block mb-1">Catatan teknisi</span>
+            <textarea id="internalWorkflowNote" maxlength="5000" rows="3" class="w-full rounded-lg border border-slate-200 px-3 py-2" placeholder="Hasil pengecekan atau servis">${escapeHtml(claim.technician_note || '')}</textarea>
+          </label>
+          <label class="block">
+            <span class="text-slate-500 text-[10px] font-semibold block mb-1">Nomor resi</span>
+            <input id="internalWorkflowTracking" maxlength="255" class="w-full rounded-lg border border-slate-200 px-3 py-2" value="${escapeHtml(claim.tracking_number || '')}" placeholder="Isi saat unit masuk pengiriman">
+          </label>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] text-slate-400">Terakhir diperbarui: ${escapeHtml(formatReceivedAt(claim.status_updated_at))}</span>
+            <button type="button" id="saveInternalWorkflowButton" onclick="saveInternalWorkflow('${escapeHtml(claim.id)}')" class="bg-brand-pink hover:bg-brand-pink-hover text-white font-semibold px-3 py-2 rounded-lg transition">
+              Simpan workflow
+            </button>
+          </div>
+        </section>
 
         <div class="bg-slate-50 p-3.5 rounded-lg border border-slate-200 space-y-1.5">
           <div class="font-semibold text-slate-700 mb-1">Informasi Unit Advan</div>
@@ -1064,6 +1160,27 @@
       modal.classList.remove('hidden');
     }
 
+    async function saveInternalWorkflow(claimId) {
+      const button = document.getElementById('saveInternalWorkflowButton');
+      const originalLabel = button.textContent;
+      button.disabled = true;
+      button.textContent = 'Menyimpan...';
+      try {
+        const claim = await persistInternalWorkflow(claimId, {
+          internal_status: document.getElementById('internalWorkflowStatus').value,
+          technician_note: document.getElementById('internalWorkflowNote').value,
+          tracking_number: document.getElementById('internalWorkflowTracking').value
+        });
+        if (!claim) return;
+        showDetail(claimId);
+        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Workflow internal tersimpan', showConfirmButton: false, timer: 1500 });
+      } catch (error) {
+        button.disabled = false;
+        button.textContent = originalLabel;
+        Swal.fire({ icon: 'error', title: 'Gagal menyimpan workflow', text: error.message });
+      }
+    }
+
     function closeDetailModal() {
       document.getElementById('detailModal').classList.add('hidden');
     }
@@ -1143,7 +1260,8 @@
           'No', 'No Tiket', 'Waktu Diterima', 'Nama Pelanggan', 'Email',
           'No WhatsApp / HP', 'Alamat Lengkap', 'Kategori Produk',
           'Tipe / Model Produk', 'Serial Number / IMEI', 'Tanggal Pembelian',
-          'Deskripsi Kendala', 'Status Klaim', 'Link Bukti Foto', 'Link Bukti Video'
+          'Deskripsi Kendala', 'Status Klaim', 'Status Internal',
+          'Catatan Teknisi', 'Nomor Resi', 'Link Bukti Foto', 'Link Bukti Video'
         ];
 
         const csvRows = ['sep=;', headers.join(separator)];
@@ -1168,6 +1286,9 @@
             c.purchase_date || '-',
             c.issue_description || '-',
             c.status || 'PENDING',
+            c.internal_status || 'Klaim Masuk',
+            c.technician_note || '-',
+            c.tracking_number || '-',
             c.photo_url || c.drive_file_url || '-',
             c.video_url || '-'
           ].map(val => {
