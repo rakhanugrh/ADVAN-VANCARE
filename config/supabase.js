@@ -42,6 +42,12 @@ const localDataFile = path.join(localDataDir, 'claims.json');
 
 // In-Memory cache sebagai proteksi jika filesystem serverless read-only
 let inMemoryClaims = [];
+const FORMAL_TECHNICIAN_STATUS = 'Dalam Pemeriksaan Teknisi';
+
+function normalizeInternalStatus(status) {
+  if (status === 'Dicek Teknisi') return FORMAL_TECHNICIAN_STATUS;
+  return status || 'Klaim Masuk';
+}
 
 function initLocalStore() {
   try {
@@ -190,7 +196,7 @@ function normalizeClaimRow(row) {
     purchase_date: row.purchase_date || null,
     issue_description: row.kendala || row.issue_description || '',
     status: (row.status || 'PENDING').toUpperCase(),
-    internal_status: row.internal_status || 'Klaim Masuk',
+    internal_status: normalizeInternalStatus(row.internal_status),
     technician_note: row.technician_note || null,
     tracking_number: row.tracking_number || null,
     status_updated_at: row.status_updated_at || row.created_at || new Date().toISOString(),
@@ -354,12 +360,13 @@ async function updateInternalWorkflow(idOrTicket, workflow) {
     throw error;
   }
 
-  function getTechnicianCheckRestriction(claim) {
-    if (['Masuk Pengiriman', 'Diterima User'].includes(claim.internal_status)) {
-      return 'Klaim sudah masuk tahap pengiriman dan tidak dapat kembali ke Dicek Teknisi.';
-    }
+  function getWorkflowRestriction(claim, targetStatus) {
     if ((claim.status || '').toUpperCase() !== 'APPROVED') {
-      return 'Klaim harus di-approve terlebih dahulu sebelum dapat masuk ke Dicek Teknisi.';
+      return 'Klaim harus disetujui terlebih dahulu sebelum workflow internal dapat diubah.';
+    }
+    if (targetStatus === FORMAL_TECHNICIAN_STATUS &&
+        ['Masuk Pengiriman', 'Diterima User'].includes(normalizeInternalStatus(claim.internal_status))) {
+      return 'Unit yang sudah masuk tahap pengiriman tidak dapat dikembalikan ke tahap Dalam Pemeriksaan Teknisi.';
     }
     return null;
   }
@@ -384,20 +391,20 @@ async function updateInternalWorkflow(idOrTicket, workflow) {
     if (currentError) throw currentError;
     if (!currentClaim) return null;
 
-    const isTechnicianStage = workflow.internal_status === 'Dicek Teknisi';
-    const isAlreadyTechnicianStage = currentClaim.internal_status === 'Dicek Teknisi';
-    if (isTechnicianStage && !isAlreadyTechnicianStage) {
-      const restriction = getTechnicianCheckRestriction(currentClaim);
-      if (restriction) throwWorkflowConflict(restriction);
-    } else if (isTechnicianStage) {
+    const restriction = getWorkflowRestriction(currentClaim, workflow.internal_status);
+    if (restriction) throwWorkflowConflict(restriction);
+
+    const isTechnicianStage = workflow.internal_status === FORMAL_TECHNICIAN_STATUS;
+    const isAlreadyTechnicianStage = normalizeInternalStatus(currentClaim.internal_status) === FORMAL_TECHNICIAN_STATUS;
+    if (isTechnicianStage && isAlreadyTechnicianStage) {
       delete updates.internal_status;
     }
 
     let query = supabase.from(table).update(updates);
     query = applyIdOrTicketFilter(query, idOrTicket);
+    query = query.ilike('status', 'APPROVED');
     if (isTechnicianStage && !isAlreadyTechnicianStage) {
       query = query
-        .ilike('status', 'APPROVED')
         .neq('internal_status', 'Masuk Pengiriman')
         .neq('internal_status', 'Diterima User');
     }
@@ -407,7 +414,7 @@ async function updateInternalWorkflow(idOrTicket, workflow) {
       console.error(`[Supabase Error] update internal workflow in ${table}:`, error.message);
       throw error;
     }
-    if ((!data || data.length === 0) && isTechnicianStage && !isAlreadyTechnicianStage) {
+    if (!data || data.length === 0) {
       throwWorkflowConflict('Status klaim berubah. Muat ulang dashboard sebelum mengubah workflow.');
     }
     return data && data.length > 0 ? normalizeClaimRow(data[0]) : null;
@@ -419,11 +426,11 @@ async function updateInternalWorkflow(idOrTicket, workflow) {
   if (index === -1) return null;
 
   const currentClaim = normalizeClaimRow(claims[index]);
-  const isTechnicianStage = workflow.internal_status === 'Dicek Teknisi';
-  if (isTechnicianStage && currentClaim.internal_status !== 'Dicek Teknisi') {
-    const restriction = getTechnicianCheckRestriction(currentClaim);
-    if (restriction) throwWorkflowConflict(restriction);
-  } else if (isTechnicianStage) {
+  const restriction = getWorkflowRestriction(currentClaim, workflow.internal_status);
+  if (restriction) throwWorkflowConflict(restriction);
+
+  const isTechnicianStage = workflow.internal_status === FORMAL_TECHNICIAN_STATUS;
+  if (isTechnicianStage && currentClaim.internal_status === FORMAL_TECHNICIAN_STATUS) {
     delete updates.internal_status;
   }
 

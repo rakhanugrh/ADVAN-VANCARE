@@ -687,7 +687,7 @@ app.get('/api/claims/:id', requireAdminAuth, async (req, res) => {
 app.patch('/api/admin/claims/:id/internal-status', requireAdminAuth, async (req, res) => {
   const allowedStatuses = [
     'Klaim Masuk',
-    'Dicek Teknisi',
+    'Dalam Pemeriksaan Teknisi',
     'Masuk Pengiriman',
     'Diterima User'
   ];

@@ -75,6 +75,10 @@ BEGIN
                 target_table
             );
             EXECUTE format(
+                'UPDATE public.%I SET internal_status = %L WHERE internal_status = %L',
+                target_table, 'Dalam Pemeriksaan Teknisi', 'Dicek Teknisi'
+            );
+            EXECUTE format(
                 'ALTER TABLE public.%I ALTER COLUMN internal_status SET DEFAULT %L, ALTER COLUMN internal_status SET NOT NULL',
                 target_table, 'Klaim Masuk'
             );
