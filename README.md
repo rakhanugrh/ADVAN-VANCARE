@@ -4,7 +4,9 @@ Aplikasi web manajemen klaim garansi resmi untuk produk Advan (**VANCARE**) yang
 1. **Google Drive API (Storage 400GB)**: Penyimpanan foto dan video rekaman bukti kerusakan unit secara otomatis.
 2. **Nodemailer (Gmail SMTP)**: Pengiriman email tanda terima tiket dan notifikasi persetujuan (approval) dengan panduan penanganan unit ke pelanggan.
 3. **Supabase Database**: Penyimpanan data klaim garansi yang cepat dan terstruktur (lengkap dengan skema SQL & fallback lokal).
-4. **Dashboard Admin Modern**: Dilengkapi tabel antrean, filter status, pencarian, preview file media, dan tombol **"⚡ Sekali Klik Approve"**.
+4. **Dashboard Admin Modern**: Dilengkapi tabel antrean, filter status, pencarian, preview file media, mode terang/gelap, dan tombol **"⚡ Sekali Klik Approve"**.
+5. **Perlindungan CAPTCHA**: Cloudflare Turnstile membantu mencegah pengiriman klaim dan percobaan login admin otomatis.
+6. **Workflow Internal Admin**: Pelacakan tahapan klaim, pemeriksaan, pengiriman, dan penerimaan unit yang hanya ditampilkan kepada admin.
 
 ---
 
@@ -57,6 +59,10 @@ EMAIL_USER=vancare.advan@gmail.com
 EMAIL_PASS=your_gmail_app_password
 EMAIL_FROM_NAME="VANCARE Advan Customer Care"
 
+# Cloudflare Turnstile CAPTCHA
+TURNSTILE_SITE_KEY=your_turnstile_site_key
+TURNSTILE_SECRET_KEY=your_turnstile_secret_key
+
 # Kredensial Login Admin Dashboard
 ADMIN_USERNAME=nama_pengguna_anda
 ADMIN_PASSWORD=sandi_kuat_anda
@@ -102,11 +108,22 @@ npm run dev
 2. Buka menu **SQL Editor**, lalu jalankan query yang ada di file [database.sql](database.sql).
 3. Salin **Project URL** dan **Anon / Service Key** ke file `.env`.
 
+### D. Cloudflare Turnstile CAPTCHA
+1. Buat widget Turnstile di [Cloudflare Dashboard](https://dash.cloudflare.com/).
+2. Atur hostname yang digunakan aplikasi, lalu salin **Site Key** dan **Secret Key**.
+3. Simpan keduanya sebagai `TURNSTILE_SITE_KEY` dan `TURNSTILE_SECRET_KEY` di `.env` atau environment variables deployment.
+4. CAPTCHA digunakan pada pengajuan klaim pelanggan dan login admin.
+
 ---
 
 ## ⚡ Fitur Utama
 
 - **Validasi Lengkap & Upload Drag-and-Drop:** Pelanggan dapat mengunggah foto maupun rekaman video kendala hingga 200MB.
+- **Perlindungan CAPTCHA:** Cloudflare Turnstile memverifikasi pengajuan klaim dan login admin.
 - **Generate Tiket Unik Otomatis:** Format standar `VC-YYYYMMDD-XXXX`.
 - **Sekali Klik Approve (One-Click Approval):** Admin cukup menekan 1 tombol untuk menyetujui klaim, otomatis mengupdate status di database dan mengirimkan email instruksi pengiriman/servis ke pelanggan.
 - **Preview Media Drive:** Link langsung ke file di Google Drive untuk mempermudah pengecekan teknisi.
+- **Mode Terang dan Gelap:** Admin dapat memilih tema dashboard; pilihan tema disimpan di browser.
+- **Workflow Internal Admin:** Admin dapat melacak klaim melalui tahap **Klaim Masuk**, **Dalam Pemeriksaan Teknisi**, **Masuk Pengiriman**, dan **Diterima User**, serta mengisi catatan pemeriksaan dan nomor resi.
+- **Kontrol Workflow:** Workflow hanya dapat diubah setelah klaim disetujui. Setelah unit masuk tahap pengiriman, status tidak dapat dikembalikan ke tahap sebelumnya.
+- **Privasi Informasi Internal:** Catatan teknisi dan nomor resi hanya tersedia di dashboard admin. Perubahan workflow internal tidak mengirim email atau WhatsApp otomatis kepada pelanggan. Data workflow juga disertakan dalam ekspor CSV admin.
