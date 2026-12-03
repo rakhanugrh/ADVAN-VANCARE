@@ -763,8 +763,7 @@
                 title="${escapeHtml(workflowRestriction)}"
                 ${c.status !== 'APPROVED' ? 'disabled' : ''}
                 class="mt-1 w-full rounded-md border border-slate-200 px-2 py-1 text-[10px]">
-                ${internalStatuses.map(status => `<option value="${escapeHtml(status)}" ${status === internalStatus ? 'selected' : ''} ${status === 'Dalam Pemeriksaan Teknisi' && workflowRestriction && internalStatus !== status ? 'disabled' : ''}>${escapeHtml(status)}</option>`).join('')}
-                ${c.status !== 'APPROVED' ? `<option selected disabled>Klaim belum disetujui</option>` : ''}
+                ${internalStatuses.map(status => `<option value="${escapeHtml(status)}" ${status === internalStatus ? 'selected' : ''} ${getWorkflowRestriction(c, status) ? 'disabled' : ''}>${escapeHtml(status)}</option>`).join('')}
               </select>
             </td>
 
@@ -816,12 +815,15 @@
       return `<span class="inline-block px-2 py-0.5 rounded border text-[10px] font-semibold ${classes[status] || classes['Klaim Masuk']}">${escapeHtml(status)}</span>`;
     }
 
-    function getWorkflowRestriction(claim) {
+    function getWorkflowRestriction(claim, targetStatus) {
       if ((claim.status || '').toUpperCase() !== 'APPROVED') {
         return 'Klaim harus disetujui terlebih dahulu sebelum workflow internal dapat diubah.';
       }
-      if (['Masuk Pengiriman', 'Diterima User'].includes(claim.internal_status)) {
-        return 'Unit yang sudah masuk tahap pengiriman tidak dapat dikembalikan ke tahap Dalam Pemeriksaan Teknisi.';
+      const stages = ['Klaim Masuk', 'Dalam Pemeriksaan Teknisi', 'Masuk Pengiriman', 'Diterima User'];
+      const currentStageIndex = stages.indexOf(claim.internal_status || 'Klaim Masuk');
+      const targetStageIndex = stages.indexOf(targetStatus);
+      if (currentStageIndex >= stages.indexOf('Masuk Pengiriman') && targetStageIndex < currentStageIndex) {
+        return 'Workflow tidak dapat dikembalikan ke tahap sebelumnya setelah unit masuk pengiriman.';
       }
       return '';
     }
@@ -1051,9 +1053,9 @@
           <label class="block">
             <span class="text-slate-500 text-[10px] font-semibold block mb-1">Tahapan</span>
             <select id="internalWorkflowStatus" ${claim.status !== 'APPROVED' ? 'disabled' : ''} class="w-full rounded-lg border border-slate-200 px-3 py-2">
-              ${['Klaim Masuk', 'Dalam Pemeriksaan Teknisi', 'Masuk Pengiriman', 'Diterima User'].map(status => `<option value="${escapeHtml(status)}" ${(claim.internal_status || 'Klaim Masuk') === status ? 'selected' : ''} ${status === 'Dalam Pemeriksaan Teknisi' && getWorkflowRestriction(claim) && (claim.internal_status || 'Klaim Masuk') !== status ? 'disabled' : ''}>${escapeHtml(status)}</option>`).join('')}
+              ${['Klaim Masuk', 'Dalam Pemeriksaan Teknisi', 'Masuk Pengiriman', 'Diterima User'].map(status => `<option value="${escapeHtml(status)}" ${(claim.internal_status || 'Klaim Masuk') === status ? 'selected' : ''} ${getWorkflowRestriction(claim, status) ? 'disabled' : ''}>${escapeHtml(status)}</option>`).join('')}
             </select>
-            ${getWorkflowRestriction(claim) ? `<span class="text-[10px] text-amber-700 mt-1 block">${escapeHtml(getWorkflowRestriction(claim))}</span>` : ''}
+            ${getWorkflowRestriction(claim, 'Dalam Pemeriksaan Teknisi') ? `<span class="text-[10px] text-amber-700 mt-1 block">${escapeHtml(getWorkflowRestriction(claim, 'Dalam Pemeriksaan Teknisi'))}</span>` : ''}
           </label>
           <label class="block">
             <span class="text-slate-500 text-[10px] font-semibold block mb-1">Catatan teknisi</span>

@@ -364,9 +364,11 @@ async function updateInternalWorkflow(idOrTicket, workflow) {
     if ((claim.status || '').toUpperCase() !== 'APPROVED') {
       return 'Klaim harus disetujui terlebih dahulu sebelum workflow internal dapat diubah.';
     }
-    if (targetStatus === FORMAL_TECHNICIAN_STATUS &&
-        ['Masuk Pengiriman', 'Diterima User'].includes(normalizeInternalStatus(claim.internal_status))) {
-      return 'Unit yang sudah masuk tahap pengiriman tidak dapat dikembalikan ke tahap Dalam Pemeriksaan Teknisi.';
+    const stages = ['Klaim Masuk', FORMAL_TECHNICIAN_STATUS, 'Masuk Pengiriman', 'Diterima User'];
+    const currentStageIndex = stages.indexOf(normalizeInternalStatus(claim.internal_status));
+    const targetStageIndex = stages.indexOf(targetStatus);
+    if (currentStageIndex >= stages.indexOf('Masuk Pengiriman') && targetStageIndex < currentStageIndex) {
+      return 'Workflow tidak dapat dikembalikan ke tahap sebelumnya setelah unit masuk pengiriman.';
     }
     return null;
   }
@@ -394,19 +396,24 @@ async function updateInternalWorkflow(idOrTicket, workflow) {
     const restriction = getWorkflowRestriction(currentClaim, workflow.internal_status);
     if (restriction) throwWorkflowConflict(restriction);
 
-    const isTechnicianStage = workflow.internal_status === FORMAL_TECHNICIAN_STATUS;
-    const isAlreadyTechnicianStage = normalizeInternalStatus(currentClaim.internal_status) === FORMAL_TECHNICIAN_STATUS;
-    if (isTechnicianStage && isAlreadyTechnicianStage) {
+    const stages = ['Klaim Masuk', FORMAL_TECHNICIAN_STATUS, 'Masuk Pengiriman', 'Diterima User'];
+    const targetStageIndex = stages.indexOf(workflow.internal_status);
+    const isAlreadyTechnicianStage =
+      workflow.internal_status === FORMAL_TECHNICIAN_STATUS &&
+      normalizeInternalStatus(currentClaim.internal_status) === FORMAL_TECHNICIAN_STATUS;
+    if (isAlreadyTechnicianStage) {
       delete updates.internal_status;
     }
 
     let query = supabase.from(table).update(updates);
     query = applyIdOrTicketFilter(query, idOrTicket);
     query = query.ilike('status', 'APPROVED');
-    if (isTechnicianStage && !isAlreadyTechnicianStage) {
+    if (targetStageIndex < stages.indexOf('Masuk Pengiriman')) {
       query = query
         .neq('internal_status', 'Masuk Pengiriman')
         .neq('internal_status', 'Diterima User');
+    } else if (targetStageIndex === stages.indexOf('Masuk Pengiriman')) {
+      query = query.neq('internal_status', 'Diterima User');
     }
 
     const { data, error } = await query.select();
@@ -429,8 +436,8 @@ async function updateInternalWorkflow(idOrTicket, workflow) {
   const restriction = getWorkflowRestriction(currentClaim, workflow.internal_status);
   if (restriction) throwWorkflowConflict(restriction);
 
-  const isTechnicianStage = workflow.internal_status === FORMAL_TECHNICIAN_STATUS;
-  if (isTechnicianStage && currentClaim.internal_status === FORMAL_TECHNICIAN_STATUS) {
+  if (workflow.internal_status === FORMAL_TECHNICIAN_STATUS &&
+      currentClaim.internal_status === FORMAL_TECHNICIAN_STATUS) {
     delete updates.internal_status;
   }
 
