@@ -28,7 +28,11 @@ const {
   updateInternalWorkflow,
   approveClaim,
   rejectClaim,
-  getStats
+  getStats,
+  getProducts,
+  createProduct,
+  updateProduct,
+  deleteProduct
 } = require('./config/supabase');
 
 const app = express();
@@ -209,6 +213,35 @@ function requireAdminAuth(req, res, next) {
   next();
 }
 
+function validateProductText(value, maxLength) {
+  if (typeof value !== 'string') return null;
+  if (/[\u0000-\u001f\u007f<>]/.test(value)) return null;
+  const text = value.trim().replace(/\s+/g, ' ');
+  if (!text || text.length > maxLength) return null;
+  return text;
+}
+
+function isValidProductId(id) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+}
+
+function respondWithProductError(res, error, action) {
+  if (error.code === '23505') {
+    return res.status(409).json({ success: false, message: 'Nama perangkat tersebut sudah terdaftar dalam kategori ini.' });
+  }
+  if (error.statusCode) {
+    return res.status(error.statusCode).json({ success: false, message: error.message });
+  }
+  if (error.code === '42P01' || error.code === 'PGRST205') {
+    return res.status(503).json({ success: false, message: 'Tabel produk belum tersedia. Jalankan skema device_models dari database.sql di Supabase.' });
+  }
+  if (error.code === '42501') {
+    return res.status(503).json({ success: false, message: 'Akses Supabase ditolak. Pastikan server menggunakan SUPABASE_SERVICE_ROLE_KEY.' });
+  }
+  console.error(`[Products API] Gagal ${action}:`, error);
+  return res.status(500).json({ success: false, message: `Gagal ${action} produk.` });
+}
+
 async function verifyTurnstileToken(token, clientIp) {
   const secretKey = process.env.TURNSTILE_SECRET_KEY;
   if (!secretKey) {
@@ -348,6 +381,103 @@ app.post('/api/auth/logout', (req, res) => {
 // REST API ENDPOINTS
 // ===============================================
 
+app.get('/api/products', async (req, res) => {
+  const category = req.query.category;
+  if (category !== undefined &&
+      (typeof category !== 'string' || !validateProductText(category, 100))) {
+    return res.status(400).json({ success: false, message: 'Kategori produk tidak valid.' });
+  }
+
+  try {
+    const data = await getProducts({ activeOnly: true, category });
+    return res.json({ success: true, data });
+  } catch (error) {
+    return respondWithProductError(res, error, 'mengambil');
+  }
+});
+
+app.get('/api/admin/products', requireAdminAuth, async (req, res) => {
+  try {
+    const data = await getProducts();
+    return res.json({ success: true, data });
+  } catch (error) {
+    return respondWithProductError(res, error, 'mengambil');
+  }
+});
+
+app.post('/api/admin/products', requireAdminAuth, async (req, res) => {
+  const category = validateProductText(req.body?.category, 100);
+  const model_name = validateProductText(req.body?.model_name, 150);
+  if (!category || !model_name) {
+    return res.status(400).json({
+      success: false,
+      message: 'Kategori (maksimal 100 karakter) dan nama perangkat (maksimal 150 karakter) wajib diisi tanpa tag atau karakter kontrol.'
+    });
+  }
+
+  try {
+    const product = await createProduct({ category, model_name, is_active: true });
+    return res.status(201).json({ success: true, data: product });
+  } catch (error) {
+    return respondWithProductError(res, error, 'menambahkan');
+  }
+});
+
+app.patch('/api/admin/products/:id', requireAdminAuth, async (req, res) => {
+  if (!isValidProductId(req.params.id)) {
+    return res.status(400).json({ success: false, message: 'ID produk tidak valid.' });
+  }
+
+  const body = req.body || {};
+  const allowedFields = ['category', 'model_name', 'is_active'];
+  const fields = Object.keys(body);
+  if (fields.length === 0 || fields.some(field => !allowedFields.includes(field))) {
+    return res.status(400).json({ success: false, message: 'Pilih setidaknya satu field produk yang valid untuk diubah.' });
+  }
+
+  const updates = {};
+  if (Object.prototype.hasOwnProperty.call(body, 'category')) {
+    updates.category = validateProductText(body.category, 100);
+    if (!updates.category) {
+      return res.status(400).json({ success: false, message: 'Kategori wajib diisi maksimal 100 karakter dan tidak boleh berisi tag atau karakter kontrol.' });
+    }
+  }
+  if (Object.prototype.hasOwnProperty.call(body, 'model_name')) {
+    updates.model_name = validateProductText(body.model_name, 150);
+    if (!updates.model_name) {
+      return res.status(400).json({ success: false, message: 'Nama perangkat wajib diisi maksimal 150 karakter dan tidak boleh berisi tag atau karakter kontrol.' });
+    }
+  }
+  if (Object.prototype.hasOwnProperty.call(body, 'is_active')) {
+    if (typeof body.is_active !== 'boolean') {
+      return res.status(400).json({ success: false, message: 'Status aktif harus berupa boolean.' });
+    }
+    updates.is_active = body.is_active;
+  }
+
+  try {
+    const data = await updateProduct(req.params.id, updates);
+    if (!data) return res.status(404).json({ success: false, message: 'Produk tidak ditemukan.' });
+    return res.json({ success: true, data });
+  } catch (error) {
+    return respondWithProductError(res, error, 'memperbarui');
+  }
+});
+
+app.delete('/api/admin/products/:id', requireAdminAuth, async (req, res) => {
+  if (!isValidProductId(req.params.id)) {
+    return res.status(400).json({ success: false, message: 'ID produk tidak valid.' });
+  }
+
+  try {
+    const deleted = await deleteProduct(req.params.id);
+    if (!deleted) return res.status(404).json({ success: false, message: 'Produk tidak ditemukan.' });
+    return res.json({ success: true });
+  } catch (error) {
+    return respondWithProductError(res, error, 'menghapus');
+  }
+});
+
 /**
  * 1. POST /api/claims
  * Form submission klaim garansi oleh pelanggan.
@@ -367,6 +497,7 @@ app.post('/api/claims', claimLimiter, upload.fields([
       customer_address,
       product_category,
       product_name,
+      product_custom,
       serial_number,
       purchase_date,
       issue_description,
@@ -394,6 +525,20 @@ app.post('/api/claims', claimLimiter, upload.fields([
         success: false,
         message: `Mohon lengkapi semua data wajib sebelum mengirim formulir: ${missingFields.join(', ')}.`
       });
+    }
+
+    const safeProductCategory = validateProductText(product_category, 100);
+    const safeProductName = validateProductText(product_name, 150);
+    if (!safeProductCategory || !safeProductName) {
+      return res.status(400).json({ success: false, message: 'Kategori atau nama perangkat tidak valid.' });
+    }
+
+    const activeProducts = await getProducts({ activeOnly: true });
+    const categoryProducts = activeProducts.filter(product => product.category === safeProductCategory);
+    const isCustomProduct = product_custom === true;
+    if (categoryProducts.length === 0 ||
+        (!isCustomProduct && !categoryProducts.some(product => product.model_name === safeProductName))) {
+      return res.status(400).json({ success: false, message: 'Kategori atau perangkat sudah tidak aktif. Muat ulang form dan pilih perangkat yang tersedia.' });
     }
 
     if (/[\r\n]/.test(customer_email) || !isValidEmailAddress(customer_email)) {
@@ -558,8 +703,8 @@ app.post('/api/claims', claimLimiter, upload.fields([
       customer_email: customer_email.trim().toLowerCase(),
       customer_phone: customer_phone.trim(),
       customer_address: customer_address ? customer_address.trim() : '',
-      product_category: (product_category || 'Perangkat').trim(),
-      product_name: product_name.trim(),
+      product_category: safeProductCategory,
+      product_name: safeProductName,
       serial_number: serial_number.trim().toUpperCase(),
       purchase_date: purchaseDateValue,
       issue_description: issue_description.trim(),

@@ -298,10 +298,6 @@
                 <select id="product_category" name="product_category" required onchange="handleCategoryChange()"
                   class="w-full px-3 py-2.5 rounded-xl bg-[#181b28] border border-[#2b3044] focus:ring-1 focus:ring-advan-pink focus:border-advan-pink text-xs text-white outline-none cursor-pointer">
                   <option value="" disabled selected>-- Pilih Kategori --</option>
-                  <option value="Laptop">💻 Laptop</option>
-                  <option value="Smartphone">📱 Smartphone</option>
-                  <option value="Tablet">📲 Tablet</option>
-                  <option value="PC AIO">🖥️ PC AIO</option>
                 </select>
               </div>
             </div>
@@ -321,7 +317,7 @@
 
               <!-- Input text fallback jika user memilih 'Lainnya (Ketik Manual)' -->
               <div id="customModelContainer" class="hidden mt-2">
-                <input type="text" id="custom_model_input" placeholder="Ketik tipe produk Anda..."
+                <input type="text" id="custom_model_input" maxlength="150" placeholder="Ketik tipe produk Anda..."
                   class="w-full px-3 py-2 rounded-lg bg-[#151722] border border-advan-pink/50 text-xs text-white placeholder-zinc-500 outline-none">
               </div>
             </div>
@@ -551,44 +547,41 @@
     const submitBtn = document.getElementById('submitBtn');
     const purchaseDateInput = document.getElementById('purchase_date');
 
-    // DATA MODEL PRODUK ADVAN SESUAI KATEGORI
-    const advanProductsByCategory = {
-      Laptop: [
-        'Advan Workplus (Ryzen 5 / 7)',
-        'Advan Workpro (Intel Core i5)',
-        'Advan 360 Stylus (Convertible 2-in-1)',
-        'Advan Soulmate 14',
-        'Advan PixelWar (Gaming Laptop)',
-        'Advan AI-Gen (Intel Core Ultra / Ryzen AI)',
-        'Advan X-Play Gaming Handheld',
-        'Lainnya (Ketik Manual)'
-      ],
-      Smartphone: [
-        'Advan X10',
-        'Advan G9 Pro',
-        'Advan G9 Plus',
-        'Advan GX',
-        'Advan Nasa Plus',
-        'Advan S5E / S50 Prime',
-        'Advan Hape Online',
-        'Lainnya (Ketik Manual)'
-      ],
-      Tablet: [
-        'Advan Tab VX Neo',
-        'Advan Tab Sketsa 3',
-        'Advan Tab A8',
-        'Advan Tab Belajar Elite',
-        'Advan Tab Gallaway 10',
-        'Advan Tab V8',
-        'Lainnya (Ketik Manual)'
-      ],
-      'PC AIO': [
-        'Advan One PC (Intel Core i3 / i5 / i7)',
-        'Advan One PC AIO 24 Inch',
-        'Advan AIO Workstation',
-        'Lainnya (Ketik Manual)'
-      ]
-    };
+    const activeProductsByCategory = {};
+    const CUSTOM_PRODUCT_VALUE = '__custom__';
+
+    async function loadProducts() {
+      const categorySelect = document.getElementById('product_category');
+      try {
+        const response = await fetch('/api/products', { cache: 'no-store' });
+        const result = await response.json();
+        if (!response.ok || !result.success || !Array.isArray(result.data)) {
+          throw new Error(result.message || 'Daftar perangkat tidak dapat dimuat.');
+        }
+
+        result.data.forEach(product => {
+          if (!activeProductsByCategory[product.category]) {
+            activeProductsByCategory[product.category] = [];
+          }
+          activeProductsByCategory[product.category].push(product.model_name);
+        });
+
+        categorySelect.replaceChildren(new Option('-- Pilih Kategori --', '', true, true));
+        Object.keys(activeProductsByCategory).sort((a, b) => a.localeCompare(b, 'id')).forEach(category => {
+          categorySelect.add(new Option(category, category));
+        });
+        if (Object.keys(activeProductsByCategory).length === 0) {
+          categorySelect.replaceChildren(new Option('Belum ada perangkat aktif', '', true, true));
+          categorySelect.disabled = true;
+        }
+      } catch (error) {
+        console.error('Gagal memuat daftar perangkat:', error);
+        categorySelect.replaceChildren(new Option('Daftar perangkat gagal dimuat', '', true, true));
+        categorySelect.disabled = true;
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', loadProducts);
 
     // Handler saat Kategori dipilih
     function handleCategoryChange() {
@@ -599,15 +592,18 @@
       const hiddenInput = document.getElementById('product_name');
 
       const selectedCategory = categorySelect.value;
-      modelSelect.innerHTML = `<option value="" disabled selected>-- Pilih Tipe ${selectedCategory} --</option>`;
+      modelSelect.replaceChildren(new Option(
+        selectedCategory ? `-- Pilih Tipe ${selectedCategory} --` : '-- Pilih Kategori Dahulu --',
+        '',
+        true,
+        true
+      ));
 
-      if (advanProductsByCategory[selectedCategory]) {
-        advanProductsByCategory[selectedCategory].forEach(item => {
-          const opt = document.createElement('option');
-          opt.value = item;
-          opt.textContent = item;
-          modelSelect.appendChild(opt);
+      if (activeProductsByCategory[selectedCategory]) {
+        activeProductsByCategory[selectedCategory].forEach(item => {
+          modelSelect.add(new Option(item, item));
         });
+        modelSelect.add(new Option('Lainnya (Ketik Manual)', CUSTOM_PRODUCT_VALUE));
 
         modelSelect.disabled = false;
         modelSelect.classList.remove('text-zinc-400');
@@ -618,6 +614,7 @@
 
       customContainer.classList.add('hidden');
       customInput.value = '';
+      customInput.required = false;
       hiddenInput.value = '';
     }
 
@@ -628,12 +625,15 @@
       const customInput = document.getElementById('custom_model_input');
       const hiddenInput = document.getElementById('product_name');
 
-      if (modelSelect.value === 'Lainnya (Ketik Manual)') {
+      if (modelSelect.value === CUSTOM_PRODUCT_VALUE) {
         customContainer.classList.remove('hidden');
+        customInput.required = true;
         customInput.focus();
         hiddenInput.value = customInput.value.trim();
       } else {
         customContainer.classList.add('hidden');
+        customInput.required = false;
+        customInput.value = '';
         hiddenInput.value = modelSelect.value;
       }
     }
@@ -974,6 +974,7 @@
             customer_address: document.getElementById('customer_address').value,
             product_category: document.getElementById('product_category').value,
             product_name: document.getElementById('product_name').value,
+            product_custom: document.getElementById('product_name_select').value === CUSTOM_PRODUCT_VALUE,
             serial_number: document.getElementById('serial_number').value,
             purchase_date: purchaseDateInput.value,
             issue_description: document.getElementById('issue_description').value,
@@ -989,6 +990,7 @@
           document.getElementById('product_name_select').disabled = true;
           document.getElementById('product_name_select').innerHTML = '<option value="" disabled selected>-- Pilih Kategori Dahulu --</option>';
           document.getElementById('customModelContainer').classList.add('hidden');
+          document.getElementById('custom_model_input').required = false;
           document.getElementById('product_name').value = '';
           resetPhoto();
           resetVideo();

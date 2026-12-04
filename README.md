@@ -7,6 +7,7 @@ Aplikasi web manajemen klaim garansi resmi untuk produk Advan (**VANCARE**) yang
 4. **Dashboard Admin Modern**: Dilengkapi tabel antrean, filter status, pencarian, preview file media, mode terang/gelap, dan tombol **"⚡ Sekali Klik Approve"**.
 5. **Perlindungan CAPTCHA**: Cloudflare Turnstile membantu mencegah pengiriman klaim dan percobaan login admin otomatis.
 6. **Workflow Internal Admin**: Pelacakan tahapan klaim, pemeriksaan, pengiriman, dan penerimaan unit yang hanya ditampilkan kepada admin.
+7. **Manajemen Produk / Perangkat**: Admin dapat mengelola kategori, model, dan status aktif produk dari dashboard.
 
 ---
 
@@ -105,8 +106,10 @@ npm run dev
 
 ### C. Supabase Database
 1. Buka [Supabase](https://supabase.com) dan buat proyek baru.
-2. Buka menu **SQL Editor**, lalu jalankan query yang ada di file [database.sql](database.sql).
-3. Salin **Project URL** dan **Anon / Service Key** ke file `.env`.
+2. Buka menu **SQL Editor**, lalu jalankan query yang ada di file [database.sql](database.sql). Skrip membuat dan mengisi tabel master `device_models` dengan daftar perangkat awal.
+3. Salin **Project URL** dan **Service Role Key** ke environment server (`SUPABASE_URL` dan `SUPABASE_SERVICE_ROLE_KEY`). Endpoint admin mengakses tabel master lewat server dan RLS tidak memberi akses langsung kepada pengguna publik.
+
+> **Riwayat klaim:** Kategori dan nama perangkat disalin sebagai teks ke data klaim. Tabel klaim tidak memiliki foreign key ke `device_models`, sehingga edit, nonaktifkan, atau hapus master produk tidak mengubah riwayat klaim yang sudah masuk.
 
 ### D. Cloudflare Turnstile CAPTCHA
 1. Buat widget Turnstile di [Cloudflare Dashboard](https://dash.cloudflare.com/).
@@ -125,5 +128,6 @@ npm run dev
 - **Preview Media Drive:** Link langsung ke file di Google Drive untuk mempermudah pengecekan teknisi.
 - **Mode Terang dan Gelap:** Admin dapat memilih tema dashboard; pilihan tema disimpan di browser.
 - **Workflow Internal Admin:** Admin dapat melacak klaim melalui tahap **Klaim Masuk**, **Dalam Pemeriksaan Teknisi**, **Masuk Pengiriman**, dan **Diterima User**, serta mengisi catatan pemeriksaan dan nomor resi.
+- **Manajemen Produk / Perangkat:** Tab **Kelola Produk / Perangkat** mendukung tambah, edit, pencarian/filter kategori, aktif/nonaktif, dan hapus. Form klaim mengambil daftar kategori serta model aktif dari API.
 - **Kontrol Workflow:** Workflow hanya dapat diubah setelah klaim disetujui. Setelah unit masuk tahap pengiriman, status tidak dapat dikembalikan ke tahap sebelumnya.
 - **Privasi Informasi Internal:** Catatan teknisi dan nomor resi hanya tersedia di dashboard admin. Perubahan workflow internal tidak mengirim email atau WhatsApp otomatis kepada pelanggan. Data workflow juga disertakan dalam ekspor CSV admin.

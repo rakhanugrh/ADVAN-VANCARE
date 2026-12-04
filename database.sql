@@ -102,3 +102,64 @@ ALTER TABLE public.claims ENABLE ROW LEVEL SECURITY;
 
 -- Policy insert publik (Service Account / Anon Key)
 CREATE POLICY "Public insert claims" ON vancare_claims FOR INSERT WITH CHECK (true);
+
+-- Master perangkat. Riwayat klaim tetap menyimpan product_category dan
+-- product_name sebagai teks mandiri; tabel klaim sengaja tidak memiliki FK
+-- ke device_models sehingga edit/hapus master tidak mengubah data klaim lama.
+CREATE TABLE IF NOT EXISTS public.device_models (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    category VARCHAR(100) NOT NULL CHECK (char_length(btrim(category)) BETWEEN 1 AND 100),
+    model_name VARCHAR(150) NOT NULL CHECK (char_length(btrim(model_name)) BETWEEN 1 AND 150),
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_device_models_category_model_unique
+    ON public.device_models (lower(category), lower(model_name));
+
+CREATE OR REPLACE FUNCTION public.set_device_models_updated_at()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    NEW.updated_at = NOW();
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS device_models_updated_at ON public.device_models;
+CREATE TRIGGER device_models_updated_at
+    BEFORE UPDATE ON public.device_models
+    FOR EACH ROW
+    EXECUTE FUNCTION public.set_device_models_updated_at();
+
+ALTER TABLE public.device_models ENABLE ROW LEVEL SECURITY;
+
+-- Data awal dipindahkan dari daftar statis public/index.html.
+-- Opsi "Lainnya (Ketik Manual)" adalah UI saja, bukan sebuah perangkat.
+INSERT INTO public.device_models (category, model_name) VALUES
+    ('Laptop', 'Advan Workplus (Ryzen 5 / 7)'),
+    ('Laptop', 'Advan Workpro (Intel Core i5)'),
+    ('Laptop', 'Advan 360 Stylus (Convertible 2-in-1)'),
+    ('Laptop', 'Advan Soulmate 14'),
+    ('Laptop', 'Advan PixelWar (Gaming Laptop)'),
+    ('Laptop', 'Advan AI-Gen (Intel Core Ultra / Ryzen AI)'),
+    ('Laptop', 'Advan X-Play Gaming Handheld'),
+    ('Smartphone', 'Advan X10'),
+    ('Smartphone', 'Advan G9 Pro'),
+    ('Smartphone', 'Advan G9 Plus'),
+    ('Smartphone', 'Advan GX'),
+    ('Smartphone', 'Advan Nasa Plus'),
+    ('Smartphone', 'Advan S5E / S50 Prime'),
+    ('Smartphone', 'Advan Hape Online'),
+    ('Tablet', 'Advan Tab VX Neo'),
+    ('Tablet', 'Advan Tab Sketsa 3'),
+    ('Tablet', 'Advan Tab A8'),
+    ('Tablet', 'Advan Tab Belajar Elite'),
+    ('Tablet', 'Advan Tab Gallaway 10'),
+    ('Tablet', 'Advan Tab V8'),
+    ('PC AIO', 'Advan One PC (Intel Core i3 / i5 / i7)'),
+    ('PC AIO', 'Advan One PC AIO 24 Inch'),
+    ('PC AIO', 'Advan AIO Workstation')
+ON CONFLICT DO NOTHING;

@@ -543,6 +543,65 @@ async function rejectClaim(idOrTicket, reason = '') {
   return normalizeClaimRow(claims[index]);
 }
 
+function requireSupabaseForProducts() {
+  if (!supabase) {
+    const error = new Error('Manajemen produk memerlukan konfigurasi Supabase.');
+    error.statusCode = 503;
+    throw error;
+  }
+}
+
+async function getProducts({ activeOnly = false, category } = {}) {
+  requireSupabaseForProducts();
+  let query = supabase
+    .from('device_models')
+    .select('id,category,model_name,is_active,created_at,updated_at')
+    .order('category', { ascending: true })
+    .order('model_name', { ascending: true });
+
+  if (activeOnly) query = query.eq('is_active', true);
+  if (category) query = query.eq('category', category);
+
+  const { data, error } = await query;
+  if (error) throw error;
+  return data || [];
+}
+
+async function createProduct(product) {
+  requireSupabaseForProducts();
+  const { data, error } = await supabase
+    .from('device_models')
+    .insert(product)
+    .select('id,category,model_name,is_active,created_at,updated_at')
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+async function updateProduct(id, updates) {
+  requireSupabaseForProducts();
+  const { data, error } = await supabase
+    .from('device_models')
+    .update(updates)
+    .eq('id', id)
+    .select('id,category,model_name,is_active,created_at,updated_at')
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+async function deleteProduct(id) {
+  requireSupabaseForProducts();
+  const { data, error } = await supabase
+    .from('device_models')
+    .delete()
+    .eq('id', id)
+    .select('id')
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
 /**
  * Ambil statistik ringkasan klaim untuk dashboard admin
  */
@@ -564,5 +623,9 @@ module.exports = {
   updateInternalWorkflow,
   approveClaim,
   rejectClaim,
-  getStats
+  getStats,
+  getProducts,
+  createProduct,
+  updateProduct,
+  deleteProduct
 };

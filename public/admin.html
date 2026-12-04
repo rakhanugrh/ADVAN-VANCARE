@@ -197,6 +197,20 @@
 
   <!-- KONTEN UTAMA -->
   <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 w-full flex-1 space-y-5">
+    <div role="tablist" aria-label="Menu dashboard" class="bg-white p-2 rounded-xl border border-slate-200 flex gap-2">
+      <button id="claimsTabButton" type="button" role="tab" aria-selected="true"
+        onclick="setAdminTab('claims')"
+        class="px-4 py-2 rounded-lg text-xs font-semibold bg-brand-pink text-white transition">
+        <i class="fa-solid fa-clipboard-list mr-1.5"></i>Kelola Klaim
+      </button>
+      <button id="productsTabButton" type="button" role="tab" aria-selected="false"
+        onclick="setAdminTab('products')"
+        class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
+        <i class="fa-solid fa-mobile-screen-button mr-1.5"></i>Kelola Produk / Perangkat
+      </button>
+    </div>
+
+    <div id="claimsDashboard" class="space-y-5">
     
     <!-- STATISTIK RINGKAS (MINIMALIS) -->
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -288,6 +302,72 @@
       </div>
 
     </div>
+    </div>
+
+    <section id="productsDashboard" role="tabpanel" aria-labelledby="productsTabButton" class="hidden space-y-5">
+      <div class="bg-white rounded-xl border border-slate-200 p-5">
+        <div class="mb-4">
+          <h2 class="text-sm font-bold text-slate-800">Tambah Perangkat</h2>
+          <p class="text-xs text-slate-500 mt-1">Kategori baru akan dibuat otomatis jika belum terdaftar.</p>
+        </div>
+        <form id="productCreateForm" class="grid grid-cols-1 sm:grid-cols-[1fr_2fr_auto] gap-3 items-end">
+          <label class="text-xs font-semibold text-slate-600">
+            Kategori
+            <input id="newProductCategory" name="category" type="text" list="productCategoryOptions"
+              maxlength="100" required placeholder="Contoh: Handphone"
+              class="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:ring-1 focus:ring-brand-pink">
+          </label>
+          <label class="text-xs font-semibold text-slate-600">
+            Nama perangkat / model
+            <input id="newProductModel" name="model_name" type="text" maxlength="150" required
+              placeholder="Contoh: Advan X1"
+              class="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:ring-1 focus:ring-brand-pink">
+          </label>
+          <button type="submit" class="bg-brand-pink hover:bg-brand-pink-hover text-white rounded-lg px-4 py-2 text-xs font-semibold transition">
+            <i class="fa-solid fa-plus mr-1"></i>Tambah
+          </button>
+          <datalist id="productCategoryOptions"></datalist>
+        </form>
+      </div>
+
+      <div id="productsLoadError" class="hidden rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-700"></div>
+      <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
+          <div>
+            <h2 class="text-sm font-bold text-slate-800">Daftar Produk / Perangkat</h2>
+            <p id="productsCount" class="text-xs text-slate-500 mt-1">0 perangkat</p>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="productSearchInput" type="search" placeholder="Cari nama perangkat..."
+              oninput="renderProducts()"
+              class="rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:ring-1 focus:ring-brand-pink">
+            <select id="productCategoryFilter" onchange="renderProducts()"
+              class="rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:ring-1 focus:ring-brand-pink">
+              <option value="">Semua kategori</option>
+            </select>
+            <button type="button" onclick="loadProductsData()"
+              class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">
+              <i class="fa-solid fa-rotate mr-1"></i>Muat ulang
+            </button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 text-slate-500 uppercase text-[10px]">
+              <tr>
+                <th class="px-4 py-3">Kategori</th>
+                <th class="px-4 py-3">Nama perangkat / model</th>
+                <th class="px-4 py-3 text-center">Status</th>
+                <th class="px-4 py-3 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="productsTableBody" class="divide-y divide-slate-100">
+              <tr><td colspan="4" class="px-4 py-8 text-center text-slate-400">Memuat daftar perangkat...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
 
   </main>
 
@@ -321,6 +401,7 @@
   <!-- JAVASCRIPT LOGIC ADMIN -->
   <script>
     let allClaims = [];
+    let allProducts = [];
     let currentFilter = 'ALL';
     let searchQuery = '';
     let isLoadingClaimsData = false;
@@ -357,7 +438,208 @@
     document.getElementById('themeDarkButton').addEventListener('click', () => applyTheme('dark'));
     document.getElementById('themeLightButton').addEventListener('click', () => applyTheme('light'));
 
+    function setAdminTab(tab) {
+      const showProducts = tab === 'products';
+      document.getElementById('claimsDashboard').classList.toggle('hidden', showProducts);
+      document.getElementById('productsDashboard').classList.toggle('hidden', !showProducts);
+      const claimsButton = document.getElementById('claimsTabButton');
+      const productsButton = document.getElementById('productsTabButton');
+      claimsButton.setAttribute('aria-selected', String(!showProducts));
+      productsButton.setAttribute('aria-selected', String(showProducts));
+      claimsButton.className = showProducts
+        ? 'px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition'
+        : 'px-4 py-2 rounded-lg text-xs font-semibold bg-brand-pink text-white transition';
+      productsButton.className = showProducts
+        ? 'px-4 py-2 rounded-lg text-xs font-semibold bg-brand-pink text-white transition'
+        : 'px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition';
+      if (showProducts) loadProductsData();
+    }
+
+    async function loadProductsData() {
+      const errorBox = document.getElementById('productsLoadError');
+      const tbody = document.getElementById('productsTableBody');
+      try {
+        const response = await fetch('/api/admin/products', {
+          headers: getAuthHeader(),
+          cache: 'no-store'
+        });
+        if (response.status === 401) {
+          await doLogout();
+          return;
+        }
+        const result = await response.json();
+        if (!response.ok || !result.success || !Array.isArray(result.data)) {
+          throw new Error(result.message || 'Daftar produk tidak dapat dimuat.');
+        }
+        allProducts = result.data;
+        errorBox.classList.add('hidden');
+        updateProductCategoryOptions();
+        renderProducts();
+      } catch (error) {
+        errorBox.textContent = error.message;
+        errorBox.classList.remove('hidden');
+        tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-rose-500">Gagal memuat daftar perangkat.</td></tr>';
+      }
+    }
+
+    function updateProductCategoryOptions() {
+      const categories = [...new Set(allProducts.map(product => product.category))]
+        .sort((a, b) => a.localeCompare(b, 'id'));
+      const datalist = document.getElementById('productCategoryOptions');
+      datalist.replaceChildren(...categories.map(category => new Option(category, category)));
+
+      const filter = document.getElementById('productCategoryFilter');
+      const selectedCategory = filter.value;
+      filter.replaceChildren(new Option('Semua kategori', ''));
+      categories.forEach(category => filter.add(new Option(category, category)));
+      if (categories.includes(selectedCategory)) filter.value = selectedCategory;
+    }
+
+    function renderProducts() {
+      const tbody = document.getElementById('productsTableBody');
+      const query = document.getElementById('productSearchInput').value.trim().toLocaleLowerCase('id');
+      const category = document.getElementById('productCategoryFilter').value;
+      const filtered = allProducts.filter(product =>
+        (!category || product.category === category) &&
+        (!query || product.model_name.toLocaleLowerCase('id').includes(query))
+      );
+      document.getElementById('productsCount').textContent =
+        `${filtered.length} dari ${allProducts.length} perangkat`;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-slate-400">Tidak ada perangkat yang cocok.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(product => `
+        <tr>
+          <td class="px-4 py-3 font-semibold text-slate-700">${escapeHtml(product.category)}</td>
+          <td class="px-4 py-3 text-slate-800">${escapeHtml(product.model_name)}</td>
+          <td class="px-4 py-3 text-center">
+            <span class="inline-flex rounded-full px-2 py-1 text-[10px] font-bold ${product.is_active
+              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+              : 'bg-slate-100 text-slate-500 border border-slate-200'}">
+              ${product.is_active ? 'Aktif' : 'Nonaktif'}
+            </span>
+          </td>
+          <td class="px-4 py-3">
+            <div class="flex justify-end gap-2 whitespace-nowrap">
+              <button type="button" data-product-action="edit" data-product-id="${escapeHtml(product.id)}"
+                class="rounded-md border border-slate-200 px-2.5 py-1.5 font-semibold text-slate-600 hover:bg-slate-50">Edit</button>
+              <button type="button" data-product-action="toggle" data-product-id="${escapeHtml(product.id)}"
+                class="rounded-md border border-slate-200 px-2.5 py-1.5 font-semibold text-slate-600 hover:bg-slate-50">${product.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+              <button type="button" data-product-action="delete" data-product-id="${escapeHtml(product.id)}"
+                class="rounded-md border border-rose-200 px-2.5 py-1.5 font-semibold text-rose-600 hover:bg-rose-50">Hapus</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function sendProductRequest(url, method, body) {
+      const response = await fetch(url, {
+        method,
+        headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      if (response.status === 401) {
+        await doLogout();
+        throw new Error('Sesi admin berakhir. Silakan login kembali.');
+      }
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || 'Permintaan produk gagal diproses.');
+      }
+      return result;
+    }
+
+    document.getElementById('productCreateForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      const category = document.getElementById('newProductCategory').value;
+      const model_name = document.getElementById('newProductModel').value;
+      try {
+        await sendProductRequest('/api/admin/products', 'POST', { category, model_name });
+        event.target.reset();
+        await loadProductsData();
+        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Perangkat berhasil ditambahkan', showConfirmButton: false, timer: 1800 });
+      } catch (error) {
+        Swal.fire({ icon: 'error', title: 'Gagal menambahkan perangkat', text: error.message });
+      }
+    });
+
+    async function handleProductAction(action, id) {
+      const product = allProducts.find(item => String(item.id) === String(id));
+      if (!product) return;
+
+      try {
+        if (action === 'toggle') {
+          await sendProductRequest(`/api/admin/products/${encodeURIComponent(id)}`, 'PATCH', {
+            is_active: !product.is_active
+          });
+          await loadProductsData();
+          return;
+        }
+
+        if (action === 'delete') {
+          const confirmation = await Swal.fire({
+            icon: 'warning',
+            title: 'Hapus perangkat?',
+            text: `“${product.model_name}” akan dihapus dari daftar. Riwayat klaim lama tetap tersimpan.`,
+            showCancelButton: true,
+            confirmButtonText: 'Ya, hapus',
+            cancelButtonText: 'Batal',
+            confirmButtonColor: '#e6007e'
+          });
+          if (!confirmation.isConfirmed) return;
+          await sendProductRequest(`/api/admin/products/${encodeURIComponent(id)}`, 'DELETE');
+          await loadProductsData();
+          Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Perangkat dihapus', showConfirmButton: false, timer: 1800 });
+          return;
+        }
+
+        if (action === 'edit') {
+          const result = await Swal.fire({
+            title: 'Edit perangkat',
+            html: `
+              <label class="block text-left text-xs font-semibold mb-2">Kategori
+                <input id="editProductCategory" class="swal2-input" maxlength="100" value="${escapeHtml(product.category)}">
+              </label>
+              <label class="block text-left text-xs font-semibold">Nama perangkat / model
+                <input id="editProductModel" class="swal2-input" maxlength="150" value="${escapeHtml(product.model_name)}">
+              </label>`,
+            focusConfirm: false,
+            showCancelButton: true,
+            confirmButtonText: 'Simpan',
+            cancelButtonText: 'Batal',
+            confirmButtonColor: '#e6007e',
+            preConfirm: () => {
+              const categoryValue = document.getElementById('editProductCategory').value.trim();
+              const modelValue = document.getElementById('editProductModel').value.trim();
+              if (!categoryValue || !modelValue) {
+                Swal.showValidationMessage('Kategori dan nama perangkat wajib diisi.');
+                return false;
+              }
+              return { category: categoryValue, model_name: modelValue };
+            }
+          });
+          if (!result.isConfirmed) return;
+          await sendProductRequest(`/api/admin/products/${encodeURIComponent(id)}`, 'PATCH', result.value);
+          await loadProductsData();
+          Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Perangkat diperbarui', showConfirmButton: false, timer: 1800 });
+        }
+      } catch (error) {
+        Swal.fire({ icon: 'error', title: 'Aksi produk gagal', text: error.message });
+      }
+    }
+
     document.addEventListener('click', e => {
+      const productActionButton = e.target.closest('[data-product-action]');
+      if (productActionButton) {
+        e.preventDefault();
+        handleProductAction(productActionButton.dataset.productAction, productActionButton.dataset.productId);
+        return;
+      }
+
       const driveFileButton = e.target.closest('[data-drive-file-id]');
       if (driveFileButton) {
         e.preventDefault();
@@ -429,6 +711,7 @@
       }
       // Auth OK - muat data lalu aktifkan refresh live.
       await loadClaimsData();
+      await loadProductsData();
       startAutoRefresh();
 
       document.addEventListener('visibilitychange', () => {
