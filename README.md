@@ -128,6 +128,6 @@ npm run dev
 - **Preview Media Drive:** Link langsung ke file di Google Drive untuk mempermudah pengecekan teknisi.
 - **Mode Terang dan Gelap:** Admin dapat memilih tema dashboard; pilihan tema disimpan di browser.
 - **Workflow Internal Admin:** Admin dapat melacak klaim melalui tahap **Klaim Masuk**, **Dalam Pemeriksaan Teknisi**, **Masuk Pengiriman**, dan **Diterima User**, serta mengisi catatan pemeriksaan dan nomor resi.
-- **Manajemen Produk / Perangkat:** Tab **Kelola Produk / Perangkat** mendukung tambah, edit, pencarian/filter kategori, aktif/nonaktif, dan hapus. Form klaim mengambil daftar kategori serta model aktif dari API.
+- **Manajemen Produk / Perangkat:** Tab **Kelola Produk / Perangkat** mendukung tambah, edit, pencarian/filter kategori, aktif/nonaktif, dan hapus. Kategori menyediakan pilihan **Smartphone, Laptop, PC AIO, Mini PC, Tablet**, serta opsi tulis sendiri. Form klaim mengambil kategori dan model yang memiliki perangkat aktif dari API.
 - **Kontrol Workflow:** Workflow hanya dapat diubah setelah klaim disetujui. Setelah unit masuk tahap pengiriman, status tidak dapat dikembalikan ke tahap sebelumnya.
 - **Privasi Informasi Internal:** Catatan teknisi dan nomor resi hanya tersedia di dashboard admin. Perubahan workflow internal tidak mengirim email atau WhatsApp otomatis kepada pelanggan. Data workflow juga disertakan dalam ekspor CSV admin.
