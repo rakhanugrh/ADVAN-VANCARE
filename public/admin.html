@@ -20,6 +20,40 @@
   <!-- SweetAlert2 for confirmation & alerts -->
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script>
+    (() => {
+      const supportEmail = 'kiki@advandigitals.com';
+      const supportCc = 'ivonne.bellavarus@advandigitals.com';
+      const originalFire = Swal.fire.bind(Swal);
+      Swal.fire = (options) => {
+        if (typeof options === 'object' && options.icon === 'error') {
+          const supportHtml = `
+            <div class="mt-4 pt-3 border-t border-slate-200 text-xs">
+              <div>Hubungi Customer Service:
+                <a href="mailto:${supportEmail}?cc=${supportCc}" class="text-brand-pink underline">${supportEmail}</a>
+              </div>
+              <div class="mt-1 text-slate-500">CC: ${supportCc}</div>
+            </div>`;
+          if (options.html) {
+            options.html += supportHtml;
+          } else {
+            const message = String(options.text || 'Terjadi kesalahan.').replace(/[&<>"']/g, (char) => ({
+              '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'
+            }[char]));
+            options.html = `<div>${message}</div>${supportHtml}`;
+            delete options.text;
+          }
+        }
+        return originalFire(options);
+      };
+
+      window.vancareShowErrorAlert = (message) => originalFire({
+        icon: 'error',
+        title: 'Terjadi Kesalahan',
+        html: `<div>${String(message)}</div><div class="mt-4 pt-3 border-t border-slate-200 text-xs"><div>Hubungi Customer Service: <a href="mailto:${supportEmail}?cc=${supportCc}" class="text-brand-pink underline">${supportEmail}</a></div><div class="mt-1 text-slate-500">CC: ${supportCc}</div></div>`
+      });
+    })();
+  </script>
+  <script>
     tailwind.config = {
       theme: {
         extend: {
@@ -1595,10 +1629,10 @@
       alert(result.message);
       location.reload();
     } else {
-      alert('Gagal import CSV: ' + result.message);
+      vancareShowErrorAlert('Gagal import CSV: ' + result.message);
     }
   } catch (err) {
-    alert('Terjadi kesalahan jaringan saat mengunggah file CSV.');
+    vancareShowErrorAlert('Terjadi kesalahan jaringan saat mengunggah file CSV.');
   } finally {
     input.value = ''; // Reset input file agar bisa upload ulang file yang sama
   }
@@ -1678,7 +1712,7 @@
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
       } catch (err) {
-        alert('Gagal mengunduh file CSV: ' + err.message);
+        vancareShowErrorAlert('Gagal mengunduh file CSV: ' + err.message);
       }
     }
   </script>

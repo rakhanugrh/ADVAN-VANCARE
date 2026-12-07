@@ -106,6 +106,22 @@ function normalizeClaimMimeType(fileName, mimeType) {
 }
 
 // Middleware
+app.use((req, res, next) => {
+  const originalJson = res.json.bind(res);
+  res.json = (body) => {
+    if (body && typeof body === 'object' && body.success === false && !body.customerService) {
+      body = {
+        ...body,
+        customerService: {
+          email: 'kiki@advandigitals.com',
+          cc: 'ivonne.bellavarus@advandigitals.com'
+        }
+      };
+    }
+    return originalJson(body);
+  };
+  next();
+});
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));

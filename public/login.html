@@ -21,6 +21,34 @@
   <!-- SweetAlert2 for alerts -->
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script>
+    (() => {
+      const supportEmail = 'kiki@advandigitals.com';
+      const supportCc = 'ivonne.bellavarus@advandigitals.com';
+      const originalFire = Swal.fire.bind(Swal);
+      Swal.fire = (options) => {
+        if (typeof options === 'object' && options.icon === 'error') {
+          const supportHtml = `
+            <div class="mt-4 pt-3 border-t border-[#2e3347] text-xs">
+              <div>Hubungi Customer Service:
+                <a href="mailto:${supportEmail}?cc=${supportCc}" class="text-advan-pink underline">${supportEmail}</a>
+              </div>
+              <div class="mt-1 text-zinc-400">CC: ${supportCc}</div>
+            </div>`;
+          if (options.html) {
+            options.html += supportHtml;
+          } else {
+            const message = String(options.text || 'Terjadi kesalahan.').replace(/[&<>"']/g, (char) => ({
+              '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'
+            }[char]));
+            options.html = `<div>${message}</div>${supportHtml}`;
+            delete options.text;
+          }
+        }
+        return originalFire(options);
+      };
+    })();
+  </script>
+  <script>
     tailwind.config = {
       theme: {
         extend: {
