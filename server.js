@@ -573,6 +573,7 @@ app.post('/api/claims', claimLimiter, upload.fields([
       customer_email,
       customer_phone,
       customer_address,
+      main_dealer_name,
       product_category,
       product_name,
       product_custom,
@@ -603,6 +604,17 @@ app.post('/api/claims', claimLimiter, upload.fields([
         success: false,
         message: `Mohon lengkapi semua data wajib sebelum mengirim formulir: ${missingFields.join(', ')}.`
       });
+    }
+
+    const rawMainDealerName = main_dealer_name == null ? '' : main_dealer_name;
+    if (typeof rawMainDealerName !== 'string' || rawMainDealerName.length > 150) {
+      return res.status(400).json({ success: false, message: 'Nama MD harus berupa teks maksimal 150 karakter.' });
+    }
+    const safeMainDealerName = rawMainDealerName.trim()
+      ? validateProductText(rawMainDealerName, 150)
+      : '';
+    if (rawMainDealerName.trim() && !safeMainDealerName) {
+      return res.status(400).json({ success: false, message: 'Nama MD tidak valid.' });
     }
 
     const safeProductCategory = validateProductText(product_category, 100);
@@ -781,6 +793,7 @@ app.post('/api/claims', claimLimiter, upload.fields([
       customer_email: customer_email.trim().toLowerCase(),
       customer_phone: customer_phone.trim(),
       customer_address: customer_address ? customer_address.trim() : '',
+      main_dealer_name: safeMainDealerName,
       product_category: safeProductCategory,
       product_name: safeProductName,
       serial_number: serial_number.trim().toUpperCase(),
@@ -1074,12 +1087,21 @@ app.post('/api/admin/import-csv', requireAdminAuth, csvUpload.single('file'), as
         for (const row of rows) {
           if (!row.customer_name && !row.serial_number) continue;
 
+          const rawMainDealerName = String(row.main_dealer_name || row.nama_md || row['Nama MD'] || '').trim();
+          const mainDealerName = rawMainDealerName
+            ? validateProductText(rawMainDealerName, 150)
+            : '';
+          if (rawMainDealerName && !mainDealerName) {
+            throw new Error('Nama MD pada CSV tidak valid atau melebihi 150 karakter.');
+          }
+
           const claimPayload = {
             ticket_number: row.ticket_number ? row.ticket_number.trim() : generateTicketNumber(),
             customer_name: (row.customer_name || 'Pelanggan Import').trim(),
             customer_email: (row.customer_email || row.email || '').trim().toLowerCase(),
             customer_phone: (row.customer_phone || row.phone_number || '').trim(),
             customer_address: (row.customer_address || '').trim(),
+            main_dealer_name: mainDealerName,
             product_category: (row.product_category || 'Perangkat').trim(),
             product_name: (row.product_name || row.product_model || '').trim(),
             serial_number: (row.serial_number || '').trim().toUpperCase(),

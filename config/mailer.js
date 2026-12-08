@@ -108,6 +108,7 @@ async function sendClaimReceivedEmail(claim) {
   const customerEmail = claim.customer_email.trim().toLowerCase();
   const customerName = escapeHtml(claim.customer_name);
   const ticketNumber = escapeHtml(claim.ticket_number);
+  const mainDealerName = escapeHtml(claim.main_dealer_name || claim.nama_md || '-');
   const productName = escapeHtml(claim.product_name);
   const serialNumber = escapeHtml(claim.serial_number);
   const purchaseDate = escapeHtml(claim.purchase_date || '-');
@@ -158,6 +159,7 @@ async function sendClaimReceivedEmail(claim) {
           <strong>Detail Tiket Klaim Garansi:</strong>
           <table class="table-data">
             <tr><td class="label">Nomor Tiket</td><td><strong>${ticketNumber}</strong></td></tr>
+            <tr><td class="label">Nama MD</td><td>${mainDealerName}</td></tr>
             <tr><td class="label">Produk Advan</td><td>${productName}</td></tr>
             <tr><td class="label">Nomor Seri (SN)</td><td><code>${serialNumber}</code></td></tr>
             <tr><td class="label">Tanggal Beli</td><td>${purchaseDate}</td></tr>
@@ -209,6 +211,7 @@ async function sendClaimApprovalEmail(claim) {
   const customerEmail = claim.customer_email.trim().toLowerCase();
   const customerName = escapeHtml(claim.customer_name);
   const ticketNumber = escapeHtml(claim.ticket_number);
+  const mainDealerName = escapeHtml(claim.main_dealer_name || claim.nama_md || '-');
   const productName = escapeHtml(claim.product_name);
   const serialNumber = escapeHtml(claim.serial_number);
   const approvedDate = escapeHtml(formatDateIndo(new Date()));
@@ -268,6 +271,7 @@ async function sendClaimApprovalEmail(claim) {
         <div class="card-ticket">
           <table>
             <tr><td class="title">Nomor Tiket</td><td class="val"><span style="color:#047857; font-size:16px;">${ticketNumber}</span></td></tr>
+            <tr><td class="title">Nama MD</td><td class="val">${mainDealerName}</td></tr>
             <tr><td class="title">Nama Produk</td><td class="val">${productName}</td></tr>
             <tr><td class="title">Serial Number (SN)</td><td class="val">${serialNumber}</td></tr>
             <tr><td class="title">Tanggal Disetujui</td><td class="val">${approvedDate}</td></tr>
@@ -346,6 +350,7 @@ async function sendClaimRejectionEmail(claim) {
   const customerEmail = claim.customer_email.trim().toLowerCase();
   const customerName = escapeHtml(claim.customer_name);
   const ticketNumber = escapeHtml(claim.ticket_number);
+  const mainDealerName = escapeHtml(claim.main_dealer_name || claim.nama_md || '-');
   const productName = escapeHtml(claim.product_name);
   const serialNumber = escapeHtml(claim.serial_number);
   const rejectedReason = escapeHtml(
@@ -398,6 +403,7 @@ async function sendClaimRejectionEmail(claim) {
 
         <table class="info-table">
           <tr><td class="label">Nomor Tiket</td><td><strong>${ticketNumber}</strong></td></tr>
+          <tr><td class="label">Nama MD</td><td>${mainDealerName}</td></tr>
           <tr><td class="label">Produk Advan</td><td>${productName}</td></tr>
           <tr><td class="label">Serial Number (SN)</td><td><code>${serialNumber}</code></td></tr>
         </table>

@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS vancare_claims (
     customer_email VARCHAR(150) NOT NULL,
     customer_phone VARCHAR(50) NOT NULL,
     customer_address TEXT,
+    nama_md VARCHAR(150),
     product_category VARCHAR(100),
     product_name VARCHAR(150) NOT NULL,
     serial_number VARCHAR(100) NOT NULL,
@@ -34,6 +35,7 @@ CREATE TABLE IF NOT EXISTS vancare_claims (
 );
 
 ALTER TABLE vancare_claims ADD COLUMN IF NOT EXISTS product_category VARCHAR(100);
+ALTER TABLE vancare_claims ADD COLUMN IF NOT EXISTS nama_md VARCHAR(150);
 ALTER TABLE vancare_claims ADD COLUMN IF NOT EXISTS photo_file_id VARCHAR(255);
 ALTER TABLE vancare_claims ADD COLUMN IF NOT EXISTS photo_url TEXT;
 ALTER TABLE vancare_claims ADD COLUMN IF NOT EXISTS photo_file_name VARCHAR(255);
@@ -41,6 +43,14 @@ ALTER TABLE vancare_claims ADD COLUMN IF NOT EXISTS video_file_id VARCHAR(255);
 ALTER TABLE vancare_claims ADD COLUMN IF NOT EXISTS video_url TEXT;
 ALTER TABLE vancare_claims ADD COLUMN IF NOT EXISTS video_file_name VARCHAR(255);
 ALTER TABLE vancare_claims ADD COLUMN IF NOT EXISTS uploaded_files JSONB NOT NULL DEFAULT '[]'::jsonb;
+
+-- Migrasi kolom Nama MD untuk tabel klaim lama jika tabel tersebut digunakan.
+DO $$
+BEGIN
+    IF to_regclass('public.claims') IS NOT NULL THEN
+        ALTER TABLE public.claims ADD COLUMN IF NOT EXISTS nama_md VARCHAR(150);
+    END IF;
+END $$;
 
 -- Kolom workflow internal admin. Backend dapat memakai salah satu tabel klaim ini.
 DO $$
