@@ -44,11 +44,12 @@ ALTER TABLE vancare_claims ADD COLUMN IF NOT EXISTS video_url TEXT;
 ALTER TABLE vancare_claims ADD COLUMN IF NOT EXISTS video_file_name VARCHAR(255);
 ALTER TABLE vancare_claims ADD COLUMN IF NOT EXISTS uploaded_files JSONB NOT NULL DEFAULT '[]'::jsonb;
 
--- Migrasi kolom MD untuk tabel klaim lama jika tabel tersebut digunakan.
+-- Migrasi kolom MD dan tanggal pembelian untuk tabel klaim lama jika digunakan.
 DO $$
 BEGIN
     IF to_regclass('public.claims') IS NOT NULL THEN
         ALTER TABLE public.claims ADD COLUMN IF NOT EXISTS nama_md TEXT;
+        ALTER TABLE public.claims ADD COLUMN IF NOT EXISTS purchase_date DATE;
     END IF;
 END $$;
 

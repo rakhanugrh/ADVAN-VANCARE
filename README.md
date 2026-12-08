@@ -109,10 +109,11 @@ npm run dev
 
 ### C. Supabase Database
 1. Buka [Supabase](https://supabase.com) dan buat proyek baru.
-2. Buka menu **SQL Editor**, lalu jalankan query yang ada di file [database.sql](database.sql). Skrip membuat dan mengisi tabel master `device_models` dengan daftar perangkat awal. Untuk database yang sudah ada, jalankan bagian migrasi `nama_md` dari file tersebut agar kolom tersedia pada tabel klaim yang digunakan.
+2. Buka menu **SQL Editor**, lalu jalankan query yang ada di file [database.sql](database.sql). Skrip membuat dan mengisi tabel master `device_models` dengan daftar perangkat awal. Untuk database yang sudah ada, pastikan migrasi `nama_md` dan `purchase_date` pada tabel `public.claims` ikut dijalankan agar nama MD dan tanggal pembelian dapat tersimpan.
 3. Salin **Project URL** dan **Service Role Key** ke environment server (`SUPABASE_URL` dan `SUPABASE_SERVICE_ROLE_KEY`). Endpoint admin mengakses tabel master lewat server dan RLS tidak memberi akses langsung kepada pengguna publik.
 
 > **Riwayat klaim:** Kategori dan nama perangkat disalin sebagai teks ke data klaim. Tabel klaim tidak memiliki foreign key ke `device_models`, sehingga edit, nonaktifkan, atau hapus master produk tidak mengubah riwayat klaim yang sudah masuk.
+> **Tanggal pembelian:** Migrasi menambahkan kolom `purchase_date` bertipe `DATE` pada tabel `public.claims` jika tabel tersebut ada. Klaim lama yang tanggalnya belum pernah tersimpan akan tetap kosong; kolom baru hanya memungkinkan data tanggal tersimpan untuk pengajuan yang masuk setelah migrasi.
 
 ### D. Cloudflare Turnstile CAPTCHA
 1. Buat widget Turnstile di [Cloudflare Dashboard](https://dash.cloudflare.com/).
