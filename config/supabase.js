@@ -260,26 +260,22 @@ async function saveClaim(claimData) {
   };
 
   if (supabase) {
-    try {
-      const table = await getTargetTable();
-      const payload = table === 'claims'
-        ? mapToClaimsTable(claimRecord)
-        : mapToVancareClaimsTable(claimRecord);
+    const table = await getTargetTable();
+    const payload = table === 'claims'
+      ? mapToClaimsTable(claimRecord)
+      : mapToVancareClaimsTable(claimRecord);
 
-      const { data, error } = await supabase
-        .from(table)
-        .insert([payload])
-        .select()
-        .single();
+    const { data, error } = await supabase
+      .from(table)
+      .insert([payload])
+      .select()
+      .single();
 
-      if (error) {
-        console.error(`[Supabase Error] insert claim to ${table}:`, error.message);
-        throw error;
-      }
-      return normalizeClaimRow(data);
-    } catch (err) {
-      console.warn('[Supabase Fallback] Mengalihkan ke penyimpanan lokal karena:', err.message);
+    if (error) {
+      console.error(`[Supabase Error] insert claim to ${table}:`, error.message);
+      throw error;
     }
+    return normalizeClaimRow(data);
   }
 
   // Simpan ke lokal
@@ -308,7 +304,25 @@ async function getAllClaims(filter = {}) {
 
       const { data, error } = await query;
       if (error) throw error;
-      return (data || []).map(normalizeClaimRow);
+
+      const targetStatus = filter.status && filter.status !== 'ALL'
+        ? filter.status.toUpperCase()
+        : null;
+      const claimsByKey = new Map();
+      const addClaim = claim => {
+        if (targetStatus && (claim.status || '').toUpperCase() !== targetStatus) return;
+        const key = claim.ticket_number
+          ? `ticket:${claim.ticket_number}`
+          : `id:${claim.id}`;
+        claimsByKey.set(key, claim);
+      };
+
+      readLocalClaims().map(normalizeClaimRow).forEach(addClaim);
+      (data || []).map(normalizeClaimRow).forEach(addClaim);
+
+      return [...claimsByKey.values()].sort((a, b) =>
+        (Date.parse(b.created_at || '') || 0) - (Date.parse(a.created_at || '') || 0)
+      );
     } catch (err) {
       console.warn('[Supabase Fallback] Mengambil dari lokal:', err.message);
     }
