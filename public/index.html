@@ -371,28 +371,15 @@
             </div>
 
           </div>
-          <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label class="block text-xs font-semibold text-zinc-300 uppercase mb-1.5" for="main_dealer_name">
-                Nama MD
-              </label>
-              <div class="relative">
-                <i class="fa-solid fa-store absolute left-3 top-3 text-zinc-500"></i>
-                <input type="text" id="main_dealer_name" name="main_dealer_name" maxlength="150"
-                  placeholder="Nama Main Dealer (opsional)"
-                  class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#181b28] border border-[#2b3044] focus:ring-1 focus:ring-advan-pink focus:border-advan-pink text-xs text-white placeholder-zinc-500 outline-none">
-              </div>
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-zinc-300 uppercase mb-1.5" for="main_dealer_address">
-                Alamat Lengkap MD
-              </label>
-              <div class="relative">
-                <i class="fa-solid fa-location-dot absolute left-3 top-3 text-zinc-500"></i>
-                <input type="text" id="main_dealer_address" name="main_dealer_address" maxlength="500"
-                  placeholder="Alamat lengkap Main Dealer (opsional)"
-                  class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#181b28] border border-[#2b3044] focus:ring-1 focus:ring-advan-pink focus:border-advan-pink text-xs text-white placeholder-zinc-500 outline-none">
-              </div>
+          <div class="mt-4 max-w-md">
+            <label class="block text-xs font-semibold text-zinc-300 uppercase mb-1.5" for="main_dealer_name">
+              Nama MD
+            </label>
+            <div class="relative">
+              <i class="fa-solid fa-store absolute left-3 top-3 text-zinc-500"></i>
+              <input type="text" id="main_dealer_name" name="main_dealer_name" maxlength="150"
+                placeholder="Nama Main Dealer (opsional)"
+                class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#181b28] border border-[#2b3044] focus:ring-1 focus:ring-advan-pink focus:border-advan-pink text-xs text-white placeholder-zinc-500 outline-none">
             </div>
           </div>
         </div>
@@ -1025,7 +1012,6 @@
             customer_phone: document.getElementById('customer_phone').value,
             customer_address: document.getElementById('customer_address').value,
             main_dealer_name: document.getElementById('main_dealer_name').value,
-            main_dealer_address: document.getElementById('main_dealer_address').value,
             product_category: document.getElementById('product_category').value,
             product_name: document.getElementById('product_name').value,
             product_custom: document.getElementById('product_name_select').value === CUSTOM_PRODUCT_VALUE,

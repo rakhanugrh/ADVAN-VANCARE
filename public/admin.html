@@ -317,7 +317,6 @@
               <th class="py-3 px-4">No. Tiket</th>
               <th class="py-3 px-4">Pelanggan</th>
               <th class="py-3 px-4">Nama MD</th>
-              <th class="py-3 px-4">Alamat Lengkap MD</th>
               <th class="py-3 px-4">Produk & SN</th>
               <th class="py-3 px-4">Kendala</th>
               <th class="py-3 px-4 text-center">Bukti Media</th>
@@ -329,7 +328,7 @@
           <tbody id="claimsTableBody" class="divide-y divide-slate-100">
             <!-- Loading -->
             <tr>
-              <td colspan="10" class="py-10 text-center text-slate-400">
+              <td colspan="9" class="py-10 text-center text-slate-400">
                 <i class="fa-solid fa-spinner fa-spin text-lg mb-1 text-slate-400"></i>
                 <p>Memuat data klaim...</p>
               </td>
@@ -1043,7 +1042,7 @@
       if (filtered.length === 0) {
         tbody.innerHTML = `
           <tr>
-            <td colspan="10" class="py-8 text-center text-slate-400">
+            <td colspan="9" class="py-8 text-center text-slate-400">
               Tidak ada data klaim yang sesuai.
             </td>
           </tr>
@@ -1116,9 +1115,6 @@
 
             <!-- Main Dealer -->
             <td class="py-3 px-4">${escapeHtml(c.main_dealer_name || '-')}</td>
-            <td class="py-3 px-4 max-w-xs">
-              <span class="block truncate" title="${escapeHtml(c.main_dealer_address || '-')}">${escapeHtml(c.main_dealer_address || '-')}</span>
-            </td>
 
             <!-- Perangkat -->
             <td class="py-3 px-4">
@@ -1436,10 +1432,6 @@
             <span class="text-slate-400 block text-[10px]">Nama MD</span>
             <span class="text-slate-700">${escapeHtml(claim.main_dealer_name || '-')}</span>
           </div>
-          <div class="col-span-2">
-            <span class="text-slate-400 block text-[10px]">Alamat Lengkap MD</span>
-            <span class="text-slate-700">${escapeHtml(claim.main_dealer_address || '-')}</span>
-          </div>
         </div>
 
         <section class="bg-pink-50/20 border border-slate-200 rounded-lg p-3.5 space-y-3">
@@ -1675,7 +1667,7 @@
         const separator = ';';
         const headers = [
           'No', 'No Tiket', 'Waktu Diterima', 'Nama Pelanggan', 'Email',
-          'No WhatsApp / HP', 'Alamat Lengkap', 'Nama MD', 'Alamat Lengkap MD', 'Kategori Produk',
+          'No WhatsApp / HP', 'Alamat Lengkap', 'Nama MD', 'Kategori Produk',
           'Tipe / Model Produk', 'Serial Number / IMEI', 'Tanggal Pembelian',
           'Deskripsi Kendala', 'Status Klaim', 'Status Internal',
           'Catatan Teknisi', 'Nomor Resi', 'Link Bukti Foto', 'Link Bukti Video'
@@ -1698,7 +1690,6 @@
             phoneFormatted,
             c.customer_address || '-',
             c.main_dealer_name || '-',
-            c.main_dealer_address || '-',
             c.product_category || '-',
             c.product_name || '-',
             snFormatted,

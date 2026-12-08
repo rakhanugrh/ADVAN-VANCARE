@@ -574,7 +574,6 @@ app.post('/api/claims', claimLimiter, upload.fields([
       customer_phone,
       customer_address,
       main_dealer_name,
-      main_dealer_address,
       product_category,
       product_name,
       product_custom,
@@ -616,17 +615,6 @@ app.post('/api/claims', claimLimiter, upload.fields([
       : '';
     if (rawMainDealerName.trim() && !safeMainDealerName) {
       return res.status(400).json({ success: false, message: 'Nama MD tidak valid.' });
-    }
-
-    const rawMainDealerAddress = main_dealer_address == null ? '' : main_dealer_address;
-    if (typeof rawMainDealerAddress !== 'string' || rawMainDealerAddress.length > 500) {
-      return res.status(400).json({ success: false, message: 'Alamat Lengkap MD harus berupa teks maksimal 500 karakter.' });
-    }
-    const safeMainDealerAddress = rawMainDealerAddress.trim()
-      ? validateProductText(rawMainDealerAddress, 500)
-      : '';
-    if (rawMainDealerAddress.trim() && !safeMainDealerAddress) {
-      return res.status(400).json({ success: false, message: 'Alamat Lengkap MD tidak valid.' });
     }
 
     const safeProductCategory = validateProductText(product_category, 100);
@@ -806,7 +794,6 @@ app.post('/api/claims', claimLimiter, upload.fields([
       customer_phone: customer_phone.trim(),
       customer_address: customer_address ? customer_address.trim() : '',
       main_dealer_name: safeMainDealerName,
-      main_dealer_address: safeMainDealerAddress,
       product_category: safeProductCategory,
       product_name: safeProductName,
       serial_number: serial_number.trim().toUpperCase(),
@@ -1107,16 +1094,6 @@ app.post('/api/admin/import-csv', requireAdminAuth, csvUpload.single('file'), as
           if (rawMainDealerName && !mainDealerName) {
             throw new Error('Nama MD pada CSV tidak valid atau melebihi 150 karakter.');
           }
-          const rawMainDealerAddress = String(
-            row.main_dealer_address || row.alamat_md || row['Alamat Lengkap MD'] || ''
-          ).trim();
-          const mainDealerAddress = rawMainDealerAddress
-            ? validateProductText(rawMainDealerAddress, 500)
-            : '';
-          if (rawMainDealerAddress && !mainDealerAddress) {
-            throw new Error('Alamat Lengkap MD pada CSV tidak valid atau melebihi 500 karakter.');
-          }
-
           const claimPayload = {
             ticket_number: row.ticket_number ? row.ticket_number.trim() : generateTicketNumber(),
             customer_name: (row.customer_name || 'Pelanggan Import').trim(),
@@ -1124,7 +1101,6 @@ app.post('/api/admin/import-csv', requireAdminAuth, csvUpload.single('file'), as
             customer_phone: (row.customer_phone || row.phone_number || '').trim(),
             customer_address: (row.customer_address || '').trim(),
             main_dealer_name: mainDealerName,
-            main_dealer_address: mainDealerAddress,
             product_category: (row.product_category || 'Perangkat').trim(),
             product_name: (row.product_name || row.product_model || '').trim(),
             serial_number: (row.serial_number || '').trim().toUpperCase(),

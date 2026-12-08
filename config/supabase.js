@@ -124,7 +124,6 @@ function mapToClaimsTable(claimData) {
     email: (claimData.customer_email || claimData.email || '').toLowerCase(),
     alamat: claimData.customer_address || claimData.alamat || '',
     nama_md: claimData.main_dealer_name || claimData.nama_md || '',
-    alamat_md: claimData.main_dealer_address || claimData.alamat_md || '',
     kota: claimData.kota || claimData.customer_city || claimData.customer_address || '-',
     kategori_produk: claimData.product_category || claimData.kategori_produk || '',
     tipe_seri: claimData.product_name || claimData.tipe_seri || '',
@@ -149,7 +148,6 @@ function mapToVancareClaimsTable(claimData) {
     customer_phone: claimData.customer_phone || claimData.nomor_hp || '',
     customer_address: claimData.customer_address || claimData.alamat || '',
     nama_md: claimData.main_dealer_name || claimData.nama_md || '',
-    alamat_md: claimData.main_dealer_address || claimData.alamat_md || '',
     product_category: claimData.product_category || claimData.kategori_produk || '',
     product_name: claimData.product_name || claimData.tipe_seri || '',
     serial_number: claimData.serial_number || claimData.nomor_seri || '',
@@ -177,6 +175,9 @@ function mapToVancareClaimsTable(claimData) {
 
 function normalizeClaimRow(row) {
   if (!row) return null;
+  const claimRow = { ...row };
+  delete claimRow.alamat_md;
+  delete claimRow.main_dealer_address;
   const driveLinks = Array.isArray(row.drive_links) ? row.drive_links : [];
   const uploadedFiles = Array.isArray(row.uploaded_files) ? row.uploaded_files : [];
   const photoFile = uploadedFiles.find(f => f.type === 'photo');
@@ -186,7 +187,7 @@ function normalizeClaimRow(row) {
   const videoUrl = (videoFile && videoFile.webViewLink) || (driveLinks[1] || (driveLinks[0] !== photoUrl ? driveLinks[0] : null)) || row.video_url || null;
 
   return {
-    ...row,
+    ...claimRow,
     id: row.id,
     ticket_number: row.ticket_number,
     customer_name: row.nama_lengkap || row.customer_name || '',
@@ -194,7 +195,6 @@ function normalizeClaimRow(row) {
     customer_phone: row.nomor_hp || row.customer_phone || '',
     customer_address: row.alamat || row.customer_address || '',
     main_dealer_name: row.nama_md || row.main_dealer_name || '',
-    main_dealer_address: row.alamat_md || row.main_dealer_address || '',
     kota: row.kota || '',
     product_category: row.kategori_produk || row.product_category || '',
     product_name: row.tipe_seri || row.product_name || '',

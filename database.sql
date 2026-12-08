@@ -11,7 +11,6 @@ CREATE TABLE IF NOT EXISTS vancare_claims (
     customer_phone VARCHAR(50) NOT NULL,
     customer_address TEXT,
     nama_md TEXT,
-    alamat_md TEXT,
     product_category VARCHAR(100),
     product_name VARCHAR(150) NOT NULL,
     serial_number VARCHAR(100) NOT NULL,
@@ -37,7 +36,6 @@ CREATE TABLE IF NOT EXISTS vancare_claims (
 
 ALTER TABLE vancare_claims ADD COLUMN IF NOT EXISTS product_category VARCHAR(100);
 ALTER TABLE vancare_claims ADD COLUMN IF NOT EXISTS nama_md TEXT;
-ALTER TABLE vancare_claims ADD COLUMN IF NOT EXISTS alamat_md TEXT;
 ALTER TABLE vancare_claims ADD COLUMN IF NOT EXISTS photo_file_id VARCHAR(255);
 ALTER TABLE vancare_claims ADD COLUMN IF NOT EXISTS photo_url TEXT;
 ALTER TABLE vancare_claims ADD COLUMN IF NOT EXISTS photo_file_name VARCHAR(255);
@@ -51,7 +49,6 @@ DO $$
 BEGIN
     IF to_regclass('public.claims') IS NOT NULL THEN
         ALTER TABLE public.claims ADD COLUMN IF NOT EXISTS nama_md TEXT;
-        ALTER TABLE public.claims ADD COLUMN IF NOT EXISTS alamat_md TEXT;
     END IF;
 END $$;
 
