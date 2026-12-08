@@ -37,6 +37,11 @@ const {
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const ADMIN_DASHBOARD_PATH = process.env.ADMIN_DASHBOARD_PATH || '/vancare-ops-portal-9c2f6d8a4b1e7c3d';
+const ADMIN_SESSION_COOKIE = 'vancare_admin_session';
+if (!/^\/[A-Za-z0-9_-]{16,128}$/.test(ADMIN_DASHBOARD_PATH) || ADMIN_DASHBOARD_PATH.toLowerCase() === '/admin') {
+  throw new Error('ADMIN_DASHBOARD_PATH harus berupa satu path khusus sepanjang 16-128 karakter.');
+}
 
 // Penting karena aplikasi di-deploy di Vercel (di balik reverse proxy)
 app.set('trust proxy', 1);
@@ -126,6 +131,8 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+app.get(['/admin', '/admin.html'], (_req, res) => res.redirect(302, '/'));
+
 // Sajikan folder public untuk aset statis (HTML, CSS, JS, Uploads fallback)
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/uploads', express.static(path.join(__dirname, 'public', 'uploads')));
@@ -182,7 +189,11 @@ function getJakartaDateString() {
 // SISTEM AUTENTIKASI ADMIN (Stateless HMAC Token untuk Vercel / Multi-Instance)
 // ===============================================
 
-const JWT_SECRET = process.env.SESSION_SECRET || 'vancare_advan_secret_session_2026';
+const JWT_SECRET = process.env.SESSION_SECRET;
+
+function hasSecureSessionSecret() {
+  return typeof JWT_SECRET === 'string' && Buffer.byteLength(JWT_SECRET, 'utf8') >= 32;
+}
 
 function generateAdminToken(username) {
   const payload = {
@@ -196,22 +207,50 @@ function generateAdminToken(username) {
 }
 
 function verifyAdminToken(token) {
-  if (!token || typeof token !== 'string') return null;
+  if (!hasSecureSessionSecret() || !token || typeof token !== 'string') return null;
   const parts = token.split('.');
   if (parts.length !== 2) return null;
 
   const [payloadB64, signature] = parts;
   const expectedSig = crypto.createHmac('sha256', JWT_SECRET).update(payloadB64).digest('base64url');
-  if (signature !== expectedSig) return null;
+  const expectedBuffer = Buffer.from(expectedSig);
+  const actualBuffer = Buffer.from(signature);
+  if (actualBuffer.length !== expectedBuffer.length ||
+      !crypto.timingSafeEqual(actualBuffer, expectedBuffer)) return null;
 
   try {
     const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
-    if (payload.exp && Date.now() > payload.exp) return null;
+    if (!payload || typeof payload.username !== 'string' || !payload.username ||
+        !Number.isFinite(payload.exp) || Date.now() >= payload.exp) return null;
     if (!payload.loginDate || payload.loginDate !== getJakartaDateString()) return null;
     return payload;
   } catch (e) {
     return null;
   }
+}
+
+function getCookieValue(req, name) {
+  const cookies = req.headers.cookie;
+  if (typeof cookies !== 'string') return null;
+  const entry = cookies.split(';').map(cookie => cookie.trim()).find(cookie => cookie.startsWith(`${name}=`));
+  if (!entry) return null;
+  try {
+    return decodeURIComponent(entry.slice(name.length + 1));
+  } catch (error) {
+    return null;
+  }
+}
+
+function setAdminSessionCookie(res, req, token) {
+  const secure = req.secure ? '; Secure' : '';
+  res.setHeader('Set-Cookie',
+    `${ADMIN_SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${secure}`);
+}
+
+function clearAdminSessionCookie(res, req) {
+  const secure = req.secure ? '; Secure' : '';
+  res.setHeader('Set-Cookie',
+    `${ADMIN_SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT${secure}`);
 }
 
 // Middleware: Validasi token admin
@@ -335,9 +374,21 @@ app.get('/login', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'login.html'));
 });
 
-// Halaman Dashboard Admin (proteksi client-side via JS di admin.html)
-app.get('/admin', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'admin.html'));
+// Halaman Dashboard Admin hanya dikirim setelah sesi server-side tervalidasi.
+app.get(ADMIN_DASHBOARD_PATH, (req, res, next) => {
+  const session = verifyAdminToken(getCookieValue(req, ADMIN_SESSION_COOKIE));
+  if (!session) {
+    clearAdminSessionCookie(res, req);
+    return res.redirect(302, '/login');
+  }
+
+  res.set({
+    'Cache-Control': 'private, no-store',
+    'X-Robots-Tag': 'noindex, nofollow'
+  });
+  res.sendFile(path.join(__dirname, 'public', 'admin.html'), error => {
+    if (error && !res.headersSent) next(error);
+  });
 });
 
 app.get('/api/config', (req, res) => {
@@ -350,10 +401,10 @@ app.post(['/api/login', '/api/auth/login', '/api/admin/login'], loginLimiter, as
   const validUser = process.env.ADMIN_USERNAME;
   const validPass = process.env.ADMIN_PASSWORD;
 
-  if (!validUser || !validPass) {
+  if (!validUser || !validPass || !hasSecureSessionSecret()) {
     return res.status(503).json({
       success: false,
-      message: 'Login admin belum dikonfigurasi pada server.'
+      message: 'Login admin belum dikonfigurasi dengan aman. Pastikan ADMIN_USERNAME, ADMIN_PASSWORD, dan SESSION_SECRET (minimal 32 karakter) tersedia.'
     });
   }
 
@@ -369,8 +420,9 @@ app.post(['/api/login', '/api/auth/login', '/api/admin/login'], loginLimiter, as
 
   if (username === validUser && password === validPass) {
     const token = generateAdminToken(username);
+    setAdminSessionCookie(res, req, token);
     console.log(`[Auth] Login berhasil: ${username}`);
-    return res.json({ success: true, token, user: { username } });
+    return res.json({ success: true, token, user: { username }, adminPath: ADMIN_DASHBOARD_PATH });
   }
   console.log(`[Auth] Login gagal: ${username}`);
   return res.status(401).json({ success: false, message: 'Username atau password salah.' });
@@ -378,6 +430,7 @@ app.post(['/api/login', '/api/auth/login', '/api/admin/login'], loginLimiter, as
 
 // API: Verifikasi Token
 app.get('/api/auth/verify', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   const auth = req.headers.authorization;
   if (!auth || !auth.startsWith('Bearer ')) {
     return res.json({ success: true, valid: false });
@@ -385,11 +438,20 @@ app.get('/api/auth/verify', (req, res) => {
   const token = auth.slice(7);
   const session = verifyAdminToken(token);
   if (!session) return res.json({ success: true, valid: false });
-  return res.json({ success: true, valid: true, user: { username: session.username } });
+  setAdminSessionCookie(res, req, token);
+  return res.json({
+    success: true,
+    valid: true,
+    user: { username: session.username },
+    adminPath: ADMIN_DASHBOARD_PATH
+  });
 });
 
 // API: Logout Admin
-app.post('/api/auth/logout', (req, res) => {
+app.post('/api/auth/logout', (req, res, next) => {
+  clearAdminSessionCookie(res, req);
+  next();
+}, requireAdminAuth, (_req, res) => {
   return res.json({ success: true });
 });
 
@@ -1170,7 +1232,7 @@ if (!process.env.VERCEL) {
     console.log(`================================================================`);
     console.log(`🚀 VANCARE ADVAN WARRANTY SYSTEM SERVER AKTIF`);
     console.log(`📍 URL Formulir Pelanggan : http://localhost:${PORT}`);
-    console.log(`📍 URL Dashboard Admin   : http://localhost:${PORT}/admin`);
+    console.log(`📍 URL Dashboard Admin   : http://localhost:${PORT}${ADMIN_DASHBOARD_PATH}`);
     console.log(`📁 Upload Dir Bukti     : http://localhost:${PORT}/uploads`);
     console.log(`================================================================`);
   });

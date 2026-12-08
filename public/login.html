@@ -183,7 +183,13 @@
 
     window.addEventListener('DOMContentLoaded', mountVancareTurnstile);
 
-    // Cek jika sudah login sebelumnya, langsung arahkan ke /admin
+    function navigateToDashboard(adminPath) {
+      if (typeof adminPath === 'string' && /^\/[A-Za-z0-9_-]{16,128}$/.test(adminPath)) {
+        window.location.replace(adminPath);
+      }
+    }
+
+    // Cek jika sudah login sebelumnya, langsung arahkan ke dashboard admin.
     const existingToken = localStorage.getItem('vancare_admin_token');
     if (existingToken) {
       fetch('/api/auth/verify', {
@@ -192,7 +198,7 @@
       .then(res => res.json())
       .then(data => {
         if (data.success && data.valid) {
-          window.location.replace('/admin');
+          navigateToDashboard(data.adminPath);
         } else {
           localStorage.removeItem('vancare_admin_token');
           localStorage.removeItem('vancare_admin_user');
@@ -267,7 +273,7 @@
           });
 
           setTimeout(() => {
-            window.location.replace('/admin');
+            navigateToDashboard(result.adminPath);
           }, 1200);
         } else {
           Swal.fire({

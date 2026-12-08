@@ -67,10 +67,13 @@ TURNSTILE_SECRET_KEY=your_turnstile_secret_key
 # Kredensial Login Admin Dashboard
 ADMIN_USERNAME=nama_pengguna_anda
 ADMIN_PASSWORD=sandi_kuat_anda
-SESSION_SECRET=rahasia_sesi_yang_panjang_dan_acak
+# Isi dengan nilai acak unik minimal 32 karakter
+SESSION_SECRET=
+ADMIN_DASHBOARD_PATH=/vancare-ops-portal-9c2f6d8a4b1e7c3d
 ```
 
 > **Catatan:** Jika Supabase, Google Drive, atau Gmail belum disetup secara penuh, aplikasi memiliki **Built-in Fallback System** (penyimpanan lokal dan log simulasi) sehingga aplikasi **dapat langsung diuji tanpa error**!
+> Gunakan `SESSION_SECRET` acak minimal 32 karakter. Dashboard hanya disajikan setelah sesi token valid dan cookie HttpOnly tervalidasi. `ADMIN_DASHBOARD_PATH` dapat diganti dengan satu path khusus sepanjang 16-128 karakter; `/admin` dan `/admin.html` diarahkan ke halaman utama. Path khusus bukan pengganti autentikasi.
 
 ### 3. Jalankan Server
 ```bash
@@ -83,7 +86,7 @@ npm run dev
 
 ### 4. Buka di Browser
 - **Formulir Klaim Pelanggan:https://advan-vancare.vercel.app/ **
-- **Dashboard Admin VANCARE:https://advan-vancare.vercel.app/login ** 
+- **Login Admin VANCARE:https://advan-vancare.vercel.app/login **
 
 ---
 
