@@ -128,6 +128,7 @@ function mapToClaimsTable(claimData) {
     kategori_produk: claimData.product_category || claimData.kategori_produk || '',
     tipe_seri: claimData.product_name || claimData.tipe_seri || '',
     nomor_seri: claimData.serial_number || claimData.nomor_seri || '',
+    purchase_date: claimData.purchase_date || null,
     kendala: claimData.issue_description || claimData.kendala || '',
     status: claimData.status || 'Pending',
     internal_status: claimData.internal_status || 'Klaim Masuk',

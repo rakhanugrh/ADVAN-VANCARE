@@ -1017,6 +1017,13 @@
       });
     }
 
+    function formatPurchaseDate(value) {
+      const purchaseDate = value == null ? '' : String(value).trim();
+      if (!purchaseDate) return '-';
+      const isoDate = /^(\d{4}-\d{2}-\d{2})(?:T.*)?$/.exec(purchaseDate);
+      return isoDate ? isoDate[1] : purchaseDate;
+    }
+
     function renderTable() {
       const tbody = document.getElementById('claimsTableBody');
       const tableCount = document.getElementById('tableCount');
@@ -1693,7 +1700,7 @@
             c.product_category || '-',
             c.product_name || '-',
             snFormatted,
-            c.purchase_date || '-',
+            formatPurchaseDate(c.purchase_date),
             c.issue_description || '-',
             c.status || 'PENDING',
             c.internal_status || 'Klaim Masuk',
