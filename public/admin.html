@@ -20,6 +20,8 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <!-- SweetAlert2 for confirmation & alerts -->
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <!-- Chart.js for claim analytics -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <script>
     (() => {
       const supportEmail = 'kiki@advandigitals.com';
@@ -232,11 +234,16 @@
 
   <!-- KONTEN UTAMA -->
   <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 w-full flex-1 space-y-5">
-    <div role="tablist" aria-label="Menu dashboard" class="bg-white p-2 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-2">
+    <div role="tablist" aria-label="Menu dashboard" class="bg-white p-2 rounded-xl border border-slate-200 grid grid-cols-1 md:grid-cols-3 gap-2">
       <button id="claimsTabButton" type="button" role="tab" aria-selected="true"
         onclick="setAdminTab('claims')"
         class="w-full min-h-12 px-4 sm:px-6 py-3 rounded-lg text-sm sm:text-base font-semibold bg-brand-pink text-white transition inline-flex items-center justify-center gap-2">
-        <i class="fa-solid fa-clipboard-list text-base sm:text-lg"></i>Kelola Klaim
+        <i class="fa-solid fa-clipboard-list text-base sm:text-lg"></i>Daftar Klaim
+      </button>
+      <button id="analyticsTabButton" type="button" role="tab" aria-selected="false"
+        onclick="setAdminTab('analytics')"
+        class="w-full min-h-12 px-4 sm:px-6 py-3 rounded-lg text-sm sm:text-base font-semibold text-slate-600 hover:bg-slate-100 transition inline-flex items-center justify-center gap-2">
+        <i class="fa-solid fa-chart-line text-base sm:text-lg"></i>Analitik &amp; Grafik
       </button>
       <button id="productsTabButton" type="button" role="tab" aria-selected="false"
         onclick="setAdminTab('products')"
@@ -245,28 +252,23 @@
       </button>
     </div>
 
-    <div id="claimsDashboard" class="space-y-5">
-    
-    <!-- STATISTIK RINGKAS (MINIMALIS) -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+    <div id="claimsDashboard" role="tabpanel" aria-labelledby="claimsTabButton" class="space-y-5">
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" aria-label="Ringkasan status klaim">
       <div class="bg-white p-4 rounded-xl border border-slate-200">
         <div class="text-xs text-slate-500 font-medium">Total Klaim</div>
-        <div id="statTotal" class="text-2xl font-bold text-slate-900 mt-1">0</div>
+        <div id="claimsListStatTotal" class="text-2xl font-bold text-slate-900 mt-1">0</div>
       </div>
-      <div class="bg-white p-4 rounded-xl border border-slate-200">
-        <div class="text-xs text-amber-600 font-medium flex items-center gap-1.5">
-          <span class="w-2 h-2 rounded-full bg-amber-500"></span>
-          Menunggu Review
-        </div>
-        <div id="statPending" class="text-2xl font-bold text-amber-600 mt-1">0</div>
+      <div class="bg-amber-50 p-4 rounded-xl border border-amber-200">
+        <div class="text-xs text-amber-700 font-medium">Pending</div>
+        <div id="claimsListStatPending" class="text-2xl font-bold text-amber-600 mt-1">0</div>
       </div>
-      <div class="bg-white p-4 rounded-xl border border-slate-200">
-        <div class="text-xs text-emerald-600 font-medium">Disetujui</div>
-        <div id="statApproved" class="text-2xl font-bold text-emerald-600 mt-1">0</div>
+      <div class="bg-emerald-50 p-4 rounded-xl border border-emerald-200">
+        <div class="text-xs text-emerald-700 font-medium">Disetujui</div>
+        <div id="claimsListStatApproved" class="text-2xl font-bold text-emerald-600 mt-1">0</div>
       </div>
-      <div class="bg-white p-4 rounded-xl border border-slate-200">
-        <div class="text-xs text-slate-500 font-medium">Ditolak</div>
-        <div id="statRejected" class="text-2xl font-bold text-slate-600 mt-1">0</div>
+      <div class="bg-rose-50 p-4 rounded-xl border border-rose-200">
+        <div class="text-xs text-rose-700 font-medium">Ditolak</div>
+        <div id="claimsListStatRejected" class="text-2xl font-bold text-rose-600 mt-1">0</div>
       </div>
     </div>
 
@@ -339,6 +341,70 @@
 
     </div>
     </div>
+
+    <section id="analyticsDashboard" role="tabpanel" aria-labelledby="analyticsTabButton" class="hidden space-y-5">
+      <section class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 space-y-4" aria-labelledby="analyticsHeading">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 id="analyticsHeading" class="text-base sm:text-lg font-bold text-slate-900">Ringkasan Analitik &amp; Grafik Kerusakan</h2>
+            <p class="text-xs text-slate-500 mt-1">Tren pengajuan, model perangkat, dan distribusi klaim per MD.</p>
+          </div>
+          <label for="analyticsDateRange" class="text-xs font-semibold text-slate-600 flex items-center gap-2 shrink-0">
+            Rentang waktu
+            <select id="analyticsDateRange" onchange="renderAnalytics()"
+              class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium outline-none focus:ring-1 focus:ring-brand-pink">
+              <option value="ALL">Semua</option>
+              <option value="MONTH">Bulan Ini</option>
+              <option value="3_MONTHS">3 Bulan Terakhir</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-2 xl:grid-cols-4 gap-3">
+          <div class="bg-slate-50 rounded-lg border border-slate-100 p-3 sm:p-4">
+            <div class="text-xs text-slate-500 font-medium">Total Klaim</div>
+            <div id="analyticsTotal" class="text-2xl font-bold text-slate-900 mt-1">0</div>
+          </div>
+          <div class="bg-amber-50 rounded-lg border border-amber-200 p-3 sm:p-4">
+            <div class="text-xs text-amber-700 font-medium">Pending / Diproses</div>
+            <div id="analyticsPending" class="text-2xl font-bold text-amber-600 mt-1">0</div>
+          </div>
+          <div class="bg-emerald-50 rounded-lg border border-emerald-200 p-3 sm:p-4">
+            <div class="text-xs text-emerald-700 font-medium">Disetujui</div>
+            <div id="analyticsApproved" class="text-2xl font-bold text-emerald-600 mt-1">0</div>
+          </div>
+          <div class="bg-rose-50 rounded-lg border border-rose-200 p-3 sm:p-4">
+            <div class="text-xs text-rose-700 font-medium">Ditolak</div>
+            <div id="analyticsRejected" class="text-2xl font-bold text-rose-600 mt-1">0</div>
+          </div>
+        </div>
+
+        <p id="analyticsChartError" class="hidden text-xs text-rose-600" role="status">
+          Grafik tidak dapat dimuat. Periksa koneksi untuk memuat Chart.js.
+        </p>
+
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          <article class="rounded-lg border border-slate-200 p-3 sm:p-4 min-w-0">
+            <h3 class="text-sm font-bold text-slate-800 mb-3">Tren Klaim per Bulan</h3>
+            <div class="relative h-64 sm:h-72">
+              <canvas id="claimsTrendChart" role="img" aria-label="Grafik tren jumlah klaim per bulan"></canvas>
+            </div>
+          </article>
+          <article class="rounded-lg border border-slate-200 p-3 sm:p-4 min-w-0">
+            <h3 class="text-sm font-bold text-slate-800 mb-3">Top 5 Model / Tipe Unit</h3>
+            <div class="relative h-64 sm:h-72">
+              <canvas id="claimsModelChart" role="img" aria-label="Grafik lima model dengan klaim terbanyak"></canvas>
+            </div>
+          </article>
+          <article class="rounded-lg border border-slate-200 p-3 sm:p-4 min-w-0 xl:col-span-2">
+            <h3 class="text-sm font-bold text-slate-800 mb-3">Rekap Klaim berdasarkan Nama MD</h3>
+            <div class="relative h-72">
+              <canvas id="claimsDealerChart" role="img" aria-label="Grafik jumlah klaim berdasarkan Nama MD"></canvas>
+            </div>
+          </article>
+        </div>
+      </section>
+    </section>
 
     <section id="productsDashboard" role="tabpanel" aria-labelledby="productsTabButton" class="hidden space-y-5">
       <div class="bg-white rounded-xl border border-slate-200 p-5">
@@ -446,6 +512,8 @@
   <script>
     let allClaims = [];
     let allProducts = [];
+    let analyticsCharts = {};
+    let activeAdminTab = 'claims';
     const PRODUCT_CATEGORY_CHOICES = ['Smartphone', 'Laptop', 'PC AIO', 'Mini PC', 'Tablet'];
     const CUSTOM_CATEGORY_VALUE = '__custom__';
     let currentFilter = 'ALL';
@@ -478,6 +546,7 @@
       localStorage.setItem('vancare_admin_theme', isDark ? 'dark' : 'light');
       document.getElementById('themeDarkButton').setAttribute('aria-pressed', String(isDark));
       document.getElementById('themeLightButton').setAttribute('aria-pressed', String(!isDark));
+      if (activeAdminTab === 'analytics') renderAnalytics();
     }
 
     applyTheme(localStorage.getItem('vancare_admin_theme') === 'dark' ? 'dark' : 'light', false);
@@ -485,21 +554,25 @@
     document.getElementById('themeLightButton').addEventListener('click', () => applyTheme('light'));
 
     function setAdminTab(tab) {
-      const showProducts = tab === 'products';
-      document.getElementById('claimsDashboard').classList.toggle('hidden', showProducts);
-      document.getElementById('productsDashboard').classList.toggle('hidden', !showProducts);
-      const claimsButton = document.getElementById('claimsTabButton');
-      const productsButton = document.getElementById('productsTabButton');
+      activeAdminTab = ['claims', 'analytics', 'products'].includes(tab) ? tab : 'claims';
+      const tabPanels = {
+        claims: 'claimsDashboard',
+        analytics: 'analyticsDashboard',
+        products: 'productsDashboard'
+      };
       const baseClasses = 'w-full min-h-12 px-4 sm:px-6 py-3 rounded-lg text-sm sm:text-base font-semibold transition inline-flex items-center justify-center gap-2';
-      claimsButton.setAttribute('aria-selected', String(!showProducts));
-      productsButton.setAttribute('aria-selected', String(showProducts));
-      claimsButton.className = showProducts
-        ? `${baseClasses} text-slate-600 hover:bg-slate-100`
-        : `${baseClasses} bg-brand-pink text-white`;
-      productsButton.className = showProducts
-        ? `${baseClasses} bg-brand-pink text-white`
-        : `${baseClasses} text-slate-600 hover:bg-slate-100`;
-      if (showProducts) loadProductsData();
+      Object.entries(tabPanels).forEach(([tabName, panelId]) => {
+        const isActive = tabName === activeAdminTab;
+        const button = document.getElementById(`${tabName}TabButton`);
+        document.getElementById(panelId).classList.toggle('hidden', !isActive);
+        button.setAttribute('aria-selected', String(isActive));
+        button.className = isActive
+          ? `${baseClasses} bg-brand-pink text-white`
+          : `${baseClasses} text-slate-600 hover:bg-slate-100`;
+      });
+
+      if (activeAdminTab === 'analytics') renderAnalytics();
+      if (activeAdminTab === 'products') loadProductsData();
     }
 
     function getProductCategoryChoices() {
@@ -934,10 +1007,10 @@
       refreshText.textContent = 'Memuat';
 
       try {
-        const [resClaims, resStats] = await Promise.all([
-          fetch('/api/claims', { headers: getAuthHeader(), cache: 'no-store' }),
-          fetch('/api/stats', { headers: getAuthHeader(), cache: 'no-store' })
-        ]);
+        const resClaims = await fetch('/api/claims', {
+          headers: getAuthHeader(),
+          cache: 'no-store'
+        });
 
         if (resClaims.status === 401) {
           localStorage.removeItem('vancare_admin_token');
@@ -946,14 +1019,12 @@
           return;
         }
 
-        const [dataClaims, dataStats] = await Promise.all([
-          resClaims.json(),
-          resStats.json()
-        ]);
+        const dataClaims = await resClaims.json();
 
         if (dataClaims.success) {
           allClaims = dataClaims.data || [];
-          renderStats(dataStats.stats || {});
+          renderClaimListStats();
+          if (activeAdminTab === 'analytics') renderAnalytics();
           renderTable();
           resetRefreshCountdown();
           refreshStatus.className = 'hidden lg:inline-flex items-center gap-1.5 text-[10px] text-emerald-400';
@@ -974,11 +1045,199 @@
       }
     }
 
-    function renderStats(stats) {
-      document.getElementById('statTotal').textContent = stats.total || 0;
-      document.getElementById('statPending').textContent = stats.pending || 0;
-      document.getElementById('statApproved').textContent = stats.approved || 0;
-      document.getElementById('statRejected').textContent = stats.rejected || 0;
+    function renderClaimListStats() {
+      const statusOf = claim => String(claim.status || '').toUpperCase();
+      document.getElementById('claimsListStatTotal').textContent = allClaims.length;
+      document.getElementById('claimsListStatPending').textContent =
+        allClaims.filter(claim => statusOf(claim) === 'PENDING').length;
+      document.getElementById('claimsListStatApproved').textContent =
+        allClaims.filter(claim => statusOf(claim) === 'APPROVED').length;
+      document.getElementById('claimsListStatRejected').textContent =
+        allClaims.filter(claim => statusOf(claim) === 'REJECTED').length;
+    }
+
+    function getAnalyticsClaims() {
+      const selectedRange = document.getElementById('analyticsDateRange').value;
+      if (selectedRange === 'ALL') return allClaims;
+
+      const now = new Date();
+      const firstMonth = selectedRange === 'MONTH'
+        ? new Date(now.getFullYear(), now.getMonth(), 1)
+        : new Date(now.getFullYear(), now.getMonth() - 2, 1);
+      return allClaims.filter(claim => {
+        const createdAt = new Date(claim.created_at);
+        return !Number.isNaN(createdAt.getTime()) && createdAt >= firstMonth && createdAt <= now;
+      });
+    }
+
+    function getAnalyticsTheme() {
+      const isDark = document.body.classList.contains('theme-dark');
+      return {
+        text: isDark ? '#a5aabd' : '#64748b',
+        grid: isDark ? 'rgba(165, 170, 189, 0.16)' : 'rgba(100, 116, 139, 0.16)',
+        palette: ['#e6007e', '#6366f1', '#06b6d4', '#10b981', '#f59e0b', '#f43f5e', '#8b5cf6', '#14b8a6']
+      };
+    }
+
+    function renderAnalytics() {
+      const claims = getAnalyticsClaims();
+      const statusOf = claim => String(claim.status || '').toUpperCase();
+      document.getElementById('analyticsTotal').textContent = claims.length;
+      document.getElementById('analyticsPending').textContent =
+        claims.filter(claim => statusOf(claim) === 'PENDING').length;
+      document.getElementById('analyticsApproved').textContent =
+        claims.filter(claim => statusOf(claim) === 'APPROVED').length;
+      document.getElementById('analyticsRejected').textContent =
+        claims.filter(claim => statusOf(claim) === 'REJECTED').length;
+
+      const chartError = document.getElementById('analyticsChartError');
+      if (typeof Chart === 'undefined') {
+        chartError.classList.remove('hidden');
+        console.error('Chart.js is unavailable; claim analytics charts cannot be rendered.');
+        return;
+      }
+      chartError.classList.add('hidden');
+
+      Object.values(analyticsCharts).forEach(chart => chart.destroy());
+      analyticsCharts = {};
+
+      const theme = getAnalyticsTheme();
+      const chartText = { color: theme.text };
+      const axisGrid = { color: theme.grid };
+      const chartBaseOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { labels: { color: theme.text, usePointStyle: true, padding: 16 } }
+        }
+      };
+
+      const validDatedClaims = claims
+        .map(claim => ({ claim, date: new Date(claim.created_at) }))
+        .filter(entry => !Number.isNaN(entry.date.getTime()));
+      const currentMonth = new Date();
+      const monthCounts = new Map();
+      validDatedClaims.forEach(({ date }) => {
+        const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+        monthCounts.set(key, (monthCounts.get(key) || 0) + 1);
+      });
+
+      let firstTrendMonth;
+      if (document.getElementById('analyticsDateRange').value === 'MONTH') {
+        firstTrendMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
+      } else if (document.getElementById('analyticsDateRange').value === '3_MONTHS') {
+        firstTrendMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 2, 1);
+      } else if (validDatedClaims.length > 0) {
+        const firstDate = validDatedClaims.reduce((oldest, entry) =>
+          entry.date < oldest ? entry.date : oldest, validDatedClaims[0].date);
+        firstTrendMonth = new Date(firstDate.getFullYear(), firstDate.getMonth(), 1);
+      } else {
+        firstTrendMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
+      }
+
+      const trendLabels = [];
+      const trendValues = [];
+      for (const month = new Date(firstTrendMonth); month <= currentMonth; month.setMonth(month.getMonth() + 1)) {
+        const key = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`;
+        trendLabels.push(month.toLocaleDateString('id-ID', { month: 'short', year: 'numeric' }));
+        trendValues.push(monthCounts.get(key) || 0);
+      }
+
+      analyticsCharts.trend = new Chart(document.getElementById('claimsTrendChart'), {
+        type: 'line',
+        data: {
+          labels: trendLabels,
+          datasets: [{
+            label: 'Jumlah klaim',
+            data: trendValues,
+            borderColor: theme.palette[0],
+            backgroundColor: 'rgba(230, 0, 126, 0.12)',
+            fill: true,
+            tension: 0.3,
+            pointRadius: 3
+          }]
+        },
+        options: {
+          ...chartBaseOptions,
+          plugins: { ...chartBaseOptions.plugins, legend: { display: false } },
+          scales: {
+            x: { ticks: chartText, grid: axisGrid },
+            y: { beginAtZero: true, ticks: { ...chartText, precision: 0 }, grid: axisGrid }
+          }
+        }
+      });
+
+      const modelCounts = new Map();
+      claims.forEach(claim => {
+        const model = String(claim.product_name || '').trim() || 'Tidak diisi';
+        modelCounts.set(model, (modelCounts.get(model) || 0) + 1);
+      });
+      const topModels = [...modelCounts.entries()]
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'id'))
+        .slice(0, 5);
+
+      analyticsCharts.models = new Chart(document.getElementById('claimsModelChart'), {
+        type: 'bar',
+        data: {
+          labels: topModels.map(([model]) => model),
+          datasets: [{
+            label: 'Jumlah klaim',
+            data: topModels.map(([, count]) => count),
+            backgroundColor: theme.palette[1],
+            borderRadius: 5
+          }]
+        },
+        options: {
+          ...chartBaseOptions,
+          indexAxis: 'y',
+          plugins: { ...chartBaseOptions.plugins, legend: { display: false } },
+          scales: {
+            x: { beginAtZero: true, ticks: { ...chartText, precision: 0 }, grid: axisGrid },
+            y: { ticks: { ...chartText, autoSkip: false }, grid: { display: false } }
+          }
+        }
+      });
+
+      const dealerCounts = new Map();
+      claims.forEach(claim => {
+        const dealer = String(claim.main_dealer_name || claim.nama_md || '').trim() || 'Tanpa Nama MD';
+        const key = dealer.toLocaleLowerCase('id');
+        const entry = dealerCounts.get(key) || { label: dealer, count: 0 };
+        entry.count += 1;
+        dealerCounts.set(key, entry);
+      });
+      const sortedDealers = [...dealerCounts.values()].sort((a, b) =>
+        b.count - a.count || a.label.localeCompare(b.label, 'id')
+      );
+      const visibleDealers = sortedDealers.slice(0, 7);
+      if (sortedDealers.length > visibleDealers.length) {
+        visibleDealers.push({
+          label: 'Lainnya',
+          count: sortedDealers.slice(7).reduce((total, dealer) => total + dealer.count, 0)
+        });
+      }
+
+      analyticsCharts.dealers = new Chart(document.getElementById('claimsDealerChart'), {
+        type: 'doughnut',
+        data: {
+          labels: visibleDealers.map(dealer => dealer.label),
+          datasets: [{
+            data: visibleDealers.map(dealer => dealer.count),
+            backgroundColor: visibleDealers.map((_, index) =>
+              theme.palette[index % theme.palette.length]
+            ),
+            borderColor: document.body.classList.contains('theme-dark') ? '#12141e' : '#ffffff',
+            borderWidth: 2
+          }]
+        },
+        options: {
+          ...chartBaseOptions,
+          plugins: {
+            ...chartBaseOptions.plugins,
+            legend: { position: 'bottom', labels: { color: theme.text, usePointStyle: true, padding: 16 } }
+          }
+        }
+      });
     }
 
     function setFilterStatus(status) {
