@@ -162,6 +162,7 @@
     }
     body.theme-dark .swal2-title { color: #f2f3f7 !important; }
     body.theme-dark .swal2-html-container { color: #b4b8c7 !important; }
+    #claimsTableScrollRange { accent-color: #e6007e; }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col text-sm">
@@ -312,7 +313,25 @@
         </div>
       </div>
 
-      <div class="overflow-x-auto">
+      <div class="px-4 py-2 border-b border-slate-100 flex items-center gap-2 sm:gap-3">
+        <span class="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
+          <i class="fa-solid fa-arrows-left-right mr-1"></i>Geser tabel
+        </span>
+        <button id="claimsTableScrollLeft" type="button" onclick="scrollClaimsTable(-360)" aria-label="Geser tabel ke kiri"
+          class="text-slate-500 hover:text-brand-pink px-1.5 py-1 rounded hover:bg-slate-100 transition disabled:opacity-40 disabled:cursor-not-allowed">
+          <i class="fa-solid fa-chevron-left"></i>
+        </button>
+        <input id="claimsTableScrollRange" type="range" min="0" max="0" value="0" step="1" disabled
+          aria-label="Geser daftar klaim secara horizontal"
+          oninput="setClaimsTableScroll(this.value)"
+          class="flex-1 min-w-0 h-2 cursor-ew-resize">
+        <button id="claimsTableScrollRight" type="button" onclick="scrollClaimsTable(360)" aria-label="Geser tabel ke kanan"
+          class="text-slate-500 hover:text-brand-pink px-1.5 py-1 rounded hover:bg-slate-100 transition disabled:opacity-40 disabled:cursor-not-allowed">
+          <i class="fa-solid fa-chevron-right"></i>
+        </button>
+      </div>
+
+      <div id="claimsTableScrollContainer" class="overflow-x-auto">
         <table class="w-full text-left border-collapse text-xs">
           <thead>
             <tr class="bg-slate-50 text-slate-500 uppercase text-[11px] font-semibold border-b border-slate-200">
@@ -1283,6 +1302,37 @@
       return isoDate ? isoDate[1] : purchaseDate;
     }
 
+    function syncClaimsTableScroll() {
+      const scroller = document.getElementById('claimsTableScrollContainer');
+      const range = document.getElementById('claimsTableScrollRange');
+      const maxScroll = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+      range.max = String(maxScroll);
+      range.value = String(Math.min(scroller.scrollLeft, maxScroll));
+      range.disabled = maxScroll === 0;
+      document.getElementById('claimsTableScrollLeft').disabled =
+        maxScroll === 0 || scroller.scrollLeft <= 0;
+      document.getElementById('claimsTableScrollRight').disabled =
+        maxScroll === 0 || scroller.scrollLeft >= maxScroll;
+    }
+
+    function setClaimsTableScroll(value) {
+      document.getElementById('claimsTableScrollContainer').scrollLeft = Number(value);
+    }
+
+    function scrollClaimsTable(distance) {
+      document.getElementById('claimsTableScrollContainer').scrollBy({
+        left: distance,
+        behavior: 'smooth'
+      });
+    }
+
+    document.getElementById('claimsTableScrollContainer').addEventListener(
+      'scroll',
+      syncClaimsTableScroll,
+      { passive: true }
+    );
+    window.addEventListener('resize', syncClaimsTableScroll);
+
     function renderTable() {
       const tbody = document.getElementById('claimsTableBody');
       const tableCount = document.getElementById('tableCount');
@@ -1313,6 +1363,7 @@
             </td>
           </tr>
         `;
+        requestAnimationFrame(syncClaimsTableScroll);
         return;
       }
 
@@ -1457,6 +1508,7 @@
           </tr>
         `;
       }).join('');
+      requestAnimationFrame(syncClaimsTableScroll);
     }
 
     function renderInternalStatusBadge(status) {
