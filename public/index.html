@@ -362,6 +362,15 @@
               </div>
             </div>
 
+            <div class="sm:col-span-1">
+              <label class="block text-xs font-semibold text-zinc-300 uppercase mb-1.5" for="invoice_number">
+                Nomor Nota / Invoice <span class="text-zinc-500">(Opsional)</span>
+              </label>
+              <input type="text" id="invoice_number" name="invoice_number" maxlength="100"
+                placeholder="Masukkan nomor nota jika tersedia"
+                class="w-full px-3 py-2.5 rounded-xl bg-[#181b28] border border-[#2b3044] focus:ring-1 focus:ring-advan-pink focus:border-advan-pink text-xs uppercase text-white placeholder-zinc-500 outline-none">
+            </div>
+
             <!-- 4. TANGGAL PEMBELIAN -->
             <div class="sm:col-span-1">
               <label class="block text-xs font-semibold text-zinc-300 uppercase mb-1.5">Tanggal Pembelian <span class="text-advan-pink">*</span></label>
@@ -1016,6 +1025,7 @@
             product_name: document.getElementById('product_name').value,
             product_custom: document.getElementById('product_name_select').value === CUSTOM_PRODUCT_VALUE,
             serial_number: document.getElementById('serial_number').value,
+            invoice_number: document.getElementById('invoice_number').value,
             purchase_date: purchaseDateInput.value,
             issue_description: document.getElementById('issue_description').value,
             captchaToken: vancareTurnstileToken,

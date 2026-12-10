@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS vancare_claims (
     product_category VARCHAR(100),
     product_name VARCHAR(150) NOT NULL,
     serial_number VARCHAR(100) NOT NULL,
+    invoice_number VARCHAR(100),
     purchase_date DATE,
     issue_description TEXT NOT NULL,
     drive_file_id VARCHAR(255),
@@ -35,6 +36,7 @@ CREATE TABLE IF NOT EXISTS vancare_claims (
 );
 
 ALTER TABLE vancare_claims ADD COLUMN IF NOT EXISTS product_category VARCHAR(100);
+ALTER TABLE vancare_claims ADD COLUMN IF NOT EXISTS invoice_number VARCHAR(100);
 ALTER TABLE vancare_claims ADD COLUMN IF NOT EXISTS nama_md TEXT;
 ALTER TABLE vancare_claims ADD COLUMN IF NOT EXISTS photo_file_id VARCHAR(255);
 ALTER TABLE vancare_claims ADD COLUMN IF NOT EXISTS photo_url TEXT;
@@ -50,6 +52,7 @@ BEGIN
     IF to_regclass('public.claims') IS NOT NULL THEN
         ALTER TABLE public.claims ADD COLUMN IF NOT EXISTS nama_md TEXT;
         ALTER TABLE public.claims ADD COLUMN IF NOT EXISTS purchase_date DATE;
+        ALTER TABLE public.claims ADD COLUMN IF NOT EXISTS invoice_number VARCHAR(100);
     END IF;
 END $$;
 

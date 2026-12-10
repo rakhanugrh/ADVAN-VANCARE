@@ -578,6 +578,7 @@ app.post('/api/claims', claimLimiter, upload.fields([
       product_name,
       product_custom,
       serial_number,
+      invoice_number,
       purchase_date,
       issue_description,
       captchaToken
@@ -603,6 +604,14 @@ app.post('/api/claims', claimLimiter, upload.fields([
       return res.status(400).json({
         success: false,
         message: `Mohon lengkapi semua data wajib sebelum mengirim formulir: ${missingFields.join(', ')}.`
+      });
+    }
+
+    if (invoice_number != null &&
+        (typeof invoice_number !== 'string' || invoice_number.length > 100)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Nomor nota / invoice harus berupa teks maksimal 100 karakter.'
       });
     }
 
@@ -797,6 +806,9 @@ app.post('/api/claims', claimLimiter, upload.fields([
       product_category: safeProductCategory,
       product_name: safeProductName,
       serial_number: serial_number.trim().toUpperCase(),
+      invoice_number: typeof invoice_number === 'string' && invoice_number.trim()
+        ? invoice_number.trim().toUpperCase()
+        : null,
       purchase_date: purchaseDateValue,
       issue_description: issue_description.trim(),
       uploaded_files: uploadedFiles,
@@ -873,7 +885,8 @@ app.get('/api/claims', requireAdminAuth, async (req, res) => {
         (c.customer_name && c.customer_name.toLowerCase().includes(q)) ||
         (c.customer_email && c.customer_email.toLowerCase().includes(q)) ||
         (c.product_name && c.product_name.toLowerCase().includes(q)) ||
-        (c.serial_number && c.serial_number.toLowerCase().includes(q))
+        (c.serial_number && c.serial_number.toLowerCase().includes(q)) ||
+        (c.invoice_number && String(c.invoice_number).toLowerCase().includes(q))
       );
     }
 
@@ -1094,6 +1107,8 @@ app.post('/api/admin/import-csv', requireAdminAuth, csvUpload.single('file'), as
           if (rawMainDealerName && !mainDealerName) {
             throw new Error('Nama MD pada CSV tidak valid atau melebihi 150 karakter.');
           }
+          const rawInvoiceNumber = row.invoice_number || row.invoice_no || row.nomor_invoice ||
+            row.nomor_nota || row.no_nota || row['Nomor Nota / Invoice'] || row['Nomor Nota'] || '';
           const claimPayload = {
             ticket_number: row.ticket_number ? row.ticket_number.trim() : generateTicketNumber(),
             customer_name: (row.customer_name || 'Pelanggan Import').trim(),
@@ -1104,6 +1119,7 @@ app.post('/api/admin/import-csv', requireAdminAuth, csvUpload.single('file'), as
             product_category: (row.product_category || 'Perangkat').trim(),
             product_name: (row.product_name || row.product_model || '').trim(),
             serial_number: (row.serial_number || '').trim().toUpperCase(),
+            invoice_number: String(rawInvoiceNumber).trim().toUpperCase() || null,
             purchase_date: row.purchase_date && String(row.purchase_date).trim()
               ? String(row.purchase_date).trim()
               : getLocalDateString(),

@@ -128,6 +128,7 @@ function mapToClaimsTable(claimData) {
     kategori_produk: claimData.product_category || claimData.kategori_produk || '',
     tipe_seri: claimData.product_name || claimData.tipe_seri || '',
     nomor_seri: claimData.serial_number || claimData.nomor_seri || '',
+    invoice_number: claimData.invoice_number || null,
     purchase_date: claimData.purchase_date || null,
     kendala: claimData.issue_description || claimData.kendala || '',
     status: claimData.status || 'Pending',
@@ -152,6 +153,7 @@ function mapToVancareClaimsTable(claimData) {
     product_category: claimData.product_category || claimData.kategori_produk || '',
     product_name: claimData.product_name || claimData.tipe_seri || '',
     serial_number: claimData.serial_number || claimData.nomor_seri || '',
+    invoice_number: claimData.invoice_number || null,
     purchase_date: claimData.purchase_date || null,
     issue_description: claimData.issue_description || claimData.kendala || '',
     uploaded_files: Array.isArray(claimData.uploaded_files) ? claimData.uploaded_files : [],
@@ -200,6 +202,10 @@ function normalizeClaimRow(row) {
     product_category: row.kategori_produk || row.product_category || '',
     product_name: row.tipe_seri || row.product_name || '',
     serial_number: row.nomor_seri || row.serial_number || '',
+    invoice_number: [
+      row.invoice_number, row.invoice_no, row.no_invoice, row.nomor_invoice,
+      row.nomor_nota, row.no_nota, row.nota_number, row.nota_no, row.invoice, row.nota
+    ].find(value => typeof value === 'string' && value.trim()) || null,
     purchase_date: row.purchase_date || null,
     issue_description: row.kendala || row.issue_description || '',
     status: (row.status || 'PENDING').toUpperCase(),

@@ -131,6 +131,8 @@
     body.theme-dark .text-slate-400,
     body.theme-dark .text-slate-300 { color: #7f8799 !important; }
     body.theme-dark .text-slate-200 { color: #d8dbea !important; }
+    body.theme-dark .text-amber-700 { color: #fbbf24 !important; }
+    body.theme-dark .text-rose-700 { color: #fda4af !important; }
     body.theme-dark .hover\:text-slate-600:hover,
     body.theme-dark .hover\:text-slate-800:hover,
     body.theme-dark .hover\:text-slate-900:hover { color: #f2f3f7 !important; }
@@ -532,6 +534,7 @@
     let allClaims = [];
     let allProducts = [];
     let analyticsCharts = {};
+    let duplicateInfoByClaim = new WeakMap();
     let activeAdminTab = 'claims';
     const PRODUCT_CATEGORY_CHOICES = ['Smartphone', 'Laptop', 'PC AIO', 'Mini PC', 'Tablet'];
     const CUSTOM_CATEGORY_VALUE = '__custom__';
@@ -1042,6 +1045,7 @@
 
         if (dataClaims.success) {
           allClaims = dataClaims.data || [];
+          rebuildDuplicateInfo();
           renderClaimListStats();
           if (activeAdminTab === 'analytics') renderAnalytics();
           renderTable();
@@ -1302,6 +1306,101 @@
       return isoDate ? isoDate[1] : purchaseDate;
     }
 
+    function normalizeDuplicateValue(value) {
+      if (value === null || value === undefined) return '';
+      const normalized = String(value).trim().toUpperCase();
+      return !normalized || /^-+$/.test(normalized) ? '' : normalized;
+    }
+
+    function getClaimInvoiceNumber(claim) {
+      const invoiceFields = [
+        'invoice_number', 'invoice_no', 'no_invoice', 'nomor_invoice',
+        'nomor_nota', 'no_nota', 'nota_number', 'nota_no', 'invoice', 'nota'
+      ];
+      for (const field of invoiceFields) {
+        const value = normalizeDuplicateValue(claim[field]);
+        if (value) return value;
+      }
+      return '';
+    }
+
+    function getClaimSerialNumber(claim) {
+      return normalizeDuplicateValue(claim.serial_number) ||
+        normalizeDuplicateValue(claim.nomor_seri);
+    }
+
+    function getClaimIdentity(claim, index) {
+      return String(claim.id || claim.ticket_number || `claim-${index}`);
+    }
+
+    function rebuildDuplicateInfo() {
+      const serialGroups = new Map();
+      const invoiceGroups = new Map();
+      const addToGroup = (groups, value, claim, index) => {
+        if (!value) return;
+        if (!groups.has(value)) groups.set(value, []);
+        groups.get(value).push({ claim, index });
+      };
+
+      allClaims.forEach((claim, index) => {
+        addToGroup(serialGroups, getClaimSerialNumber(claim), claim, index);
+        addToGroup(invoiceGroups, getClaimInvoiceNumber(claim), claim, index);
+      });
+
+      duplicateInfoByClaim = new WeakMap();
+      allClaims.forEach((claim, index) => {
+        const identity = getClaimIdentity(claim, index);
+        const serialNumber = getClaimSerialNumber(claim);
+        const invoiceNumber = getClaimInvoiceNumber(claim);
+        const matchingClaims = new Map();
+
+        const addMatches = (group, reason) => {
+          group.forEach(({ claim: matchingClaim, index: matchingIndex }) => {
+            if (getClaimIdentity(matchingClaim, matchingIndex) === identity) return;
+            const matchingIdentity = getClaimIdentity(matchingClaim, matchingIndex);
+            if (!matchingClaims.has(matchingIdentity)) {
+              matchingClaims.set(matchingIdentity, { claim: matchingClaim, reasons: [] });
+            }
+            const reasons = matchingClaims.get(matchingIdentity).reasons;
+            if (!reasons.includes(reason)) reasons.push(reason);
+          });
+        };
+
+        const serialMatches = serialNumber ? serialGroups.get(serialNumber) || [] : [];
+        const invoiceMatches = invoiceNumber ? invoiceGroups.get(invoiceNumber) || [] : [];
+        if (serialMatches.length > 1) addMatches(serialMatches, 'SN');
+        if (invoiceMatches.length > 1) addMatches(invoiceMatches, 'Nota');
+
+        duplicateInfoByClaim.set(claim, {
+          serialCount: serialMatches.length,
+          invoiceCount: invoiceMatches.length,
+          history: [...matchingClaims.values()].sort((a, b) =>
+            (Date.parse(b.claim.created_at || '') || 0) - (Date.parse(a.claim.created_at || '') || 0)
+          )
+        });
+      });
+    }
+
+    function getDuplicateInfo(claim) {
+      return duplicateInfoByClaim.get(claim) || {
+        serialCount: 0,
+        invoiceCount: 0,
+        history: []
+      };
+    }
+
+    function renderDuplicateBadges(claim) {
+      const duplicateInfo = getDuplicateInfo(claim);
+      const badges = [];
+      if (duplicateInfo.serialCount > 1) {
+        badges.push(`<span class="inline-flex items-center gap-1 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold text-amber-700" title="Serial Number juga digunakan pada ${duplicateInfo.serialCount - 1} klaim lain"><i class="fa-solid fa-triangle-exclamation"></i>Riwayat SN (${duplicateInfo.serialCount}x)</span>`);
+      }
+      if (duplicateInfo.invoiceCount > 1) {
+        badges.push(`<span class="inline-flex items-center gap-1 rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[9px] font-bold text-rose-700" title="Nomor nota juga digunakan pada ${duplicateInfo.invoiceCount - 1} klaim lain"><i class="fa-solid fa-copy"></i>Duplikat Nota (${duplicateInfo.invoiceCount}x)</span>`);
+      }
+      return badges.length ? `<div class="flex flex-wrap gap-1 mt-1">${badges.join('')}</div>` : '';
+    }
+
     function syncClaimsTableScroll() {
       const scroller = document.getElementById('claimsTableScrollContainer');
       const range = document.getElementById('claimsTableScrollRange');
@@ -1349,7 +1448,8 @@
           (c.customer_name && c.customer_name.toLowerCase().includes(searchQuery)) ||
           (c.customer_email && c.customer_email.toLowerCase().includes(searchQuery)) ||
           (c.product_name && c.product_name.toLowerCase().includes(searchQuery)) ||
-          (c.serial_number && c.serial_number.toLowerCase().includes(searchQuery))
+          (c.serial_number && c.serial_number.toLowerCase().includes(searchQuery)) ||
+          getClaimInvoiceNumber(c).toLowerCase().includes(searchQuery)
         );
       }
 
@@ -1440,6 +1540,7 @@
                 ${escapeHtml(c.product_name)}
               </div>
               <div class="text-[10px] font-mono text-slate-500">${escapeHtml(c.serial_number)}</div>
+              ${renderDuplicateBadges(c)}
             </td>
 
             <!-- Kendala -->
@@ -1719,6 +1820,7 @@
 
       const modal = document.getElementById('detailModal');
       const modalBody = document.getElementById('modalBody');
+      const invoiceNumber = getClaimInvoiceNumber(claim);
 
       modalBody.innerHTML = `
         <div class="grid grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200">
@@ -1797,6 +1899,12 @@
               <span class="text-slate-400 block text-[10px]">Serial Number (SN)</span>
               <span class="font-mono text-slate-800">${escapeHtml(claim.serial_number)}</span>
             </div>
+            ${invoiceNumber ? `
+              <div>
+                <span class="text-slate-400 block text-[10px]">Nomor Nota / Invoice</span>
+                <span class="font-mono text-slate-800">${escapeHtml(invoiceNumber)}</span>
+              </div>
+            ` : ''}
             <div>
               <span class="text-slate-400 block text-[10px]">Tanggal Beli</span>
               <span class="text-slate-700">${escapeHtml(claim.purchase_date || '-')}</span>
@@ -1807,6 +1915,34 @@
             </div>
           </div>
         </div>
+
+        ${getDuplicateInfo(claim).history.length ? `
+          <section class="bg-amber-50 border border-amber-200 rounded-lg p-3.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="font-bold text-slate-800">Riwayat klaim dengan nomor yang sama</h4>
+              <span class="text-[10px] font-semibold text-amber-700">${getDuplicateInfo(claim).history.length} tiket sebelumnya</span>
+            </div>
+            <div class="space-y-2">
+              ${getDuplicateInfo(claim).history.map(({ claim: previousClaim, reasons }) => {
+                const adminNote = previousClaim.admin_notes || previousClaim.admin_note || previousClaim.rejected_reason;
+                const technicianNote = previousClaim.technician_note || previousClaim.technician_notes || previousClaim.catatan_teknisi;
+                return `
+                  <article class="rounded-md border border-amber-200 bg-slate-50 p-2.5 space-y-1">
+                    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                      <span class="font-bold text-slate-800">${escapeHtml(previousClaim.ticket_number || 'Tanpa nomor tiket')}</span>
+                      <span class="text-[10px] text-slate-600">${escapeHtml(String(previousClaim.status || 'Tidak diketahui').toUpperCase())}</span>
+                    </div>
+                    <div class="text-[10px] text-slate-500">
+                      ${escapeHtml(formatReceivedAt(previousClaim.created_at))} · Cocok: ${escapeHtml(reasons.join(', '))}
+                    </div>
+                    ${adminNote ? `<p class="text-[10px] text-slate-700"><strong>Catatan admin:</strong> ${escapeHtml(adminNote)}</p>` : ''}
+                    ${technicianNote ? `<p class="text-[10px] text-slate-700"><strong>Catatan teknisi:</strong> ${escapeHtml(technicianNote)}</p>` : ''}
+                  </article>
+                `;
+              }).join('')}
+            </div>
+          </section>
+        ` : ''}
 
         <div>
           <span class="text-slate-400 block text-[10px] mb-1 font-medium">Deskripsi Kerusakan</span>
@@ -1986,7 +2122,7 @@
         const headers = [
           'No', 'No Tiket', 'Waktu Diterima', 'Nama Pelanggan', 'Email',
           'No WhatsApp / HP', 'Alamat Lengkap', 'Nama MD', 'Kategori Produk',
-          'Tipe / Model Produk', 'Serial Number / IMEI', 'Tanggal Pembelian',
+          'Tipe / Model Produk', 'Serial Number / IMEI', 'Nomor Nota / Invoice', 'Tanggal Pembelian',
           'Deskripsi Kendala', 'Status Klaim', 'Status Internal',
           'Catatan Teknisi', 'Nomor Resi', 'Link Bukti Foto', 'Link Bukti Video'
         ];
@@ -2011,6 +2147,7 @@
             c.product_category || '-',
             c.product_name || '-',
             snFormatted,
+            getClaimInvoiceNumber(c) || '-',
             formatPurchaseDate(c.purchase_date),
             c.issue_description || '-',
             c.status || 'PENDING',
