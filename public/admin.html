@@ -1928,7 +1928,7 @@
                 const technicianNote = previousClaim.technician_note || previousClaim.technician_notes || previousClaim.catatan_teknisi;
                 return `
                   <article class="rounded-md border border-amber-200 bg-slate-50 p-2.5 space-y-1">
-                    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+ 6                    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                       <span class="font-bold text-slate-800">${escapeHtml(previousClaim.ticket_number || 'Tanpa nomor tiket')}</span>
                       <span class="text-[10px] text-slate-600">${escapeHtml(String(previousClaim.status || 'Tidak diketahui').toUpperCase())}</span>
                     </div>
