@@ -182,7 +182,7 @@
         <div class="flex items-center gap-1.5">
           <span class="font-advan font-black text-white tracking-[0.16em] text-base">VAN<span class="text-brand-pink">CARE</span></span>
           <span class="text-[10px] bg-brand-pink/20 text-brand-pink border border-brand-pink/30 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">
-            Admin
+            <span id="roleBadge">Admin</span>
           </span>
         </div>
       </div>
@@ -221,7 +221,7 @@
           <span>Logout</span>
         </button>
       </div>
-      <div class="flex items-center gap-2 shrink-0">
+      <div id="adminExportControls" class="flex items-center gap-2 shrink-0">
   <input type="file" id="csvFileInput" accept=".csv" class="hidden" onchange="uploadCSV(this)">
   
   
@@ -237,7 +237,7 @@
 
   <!-- KONTEN UTAMA -->
   <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 w-full flex-1 space-y-5">
-    <div role="tablist" aria-label="Menu dashboard" class="bg-white p-2 rounded-xl border border-slate-200 grid grid-cols-1 md:grid-cols-3 gap-2">
+    <div id="adminTabs" role="tablist" aria-label="Menu dashboard" class="bg-white p-2 rounded-xl border border-slate-200 grid grid-cols-1 md:grid-cols-3 gap-2">
       <button id="claimsTabButton" type="button" role="tab" aria-selected="true"
         onclick="setAdminTab('claims')"
         class="w-full min-h-12 px-4 sm:px-6 py-3 rounded-lg text-sm sm:text-base font-semibold bg-brand-pink text-white transition inline-flex items-center justify-center gap-2">
@@ -256,7 +256,7 @@
     </div>
 
     <div id="claimsDashboard" role="tabpanel" aria-labelledby="claimsTabButton" class="space-y-5">
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" aria-label="Ringkasan status klaim">
+    <div id="claimsListSummary" class="grid grid-cols-2 sm:grid-cols-4 gap-3" aria-label="Ringkasan status klaim">
       <div class="bg-white p-4 rounded-xl border border-slate-200">
         <div class="text-xs text-slate-500 font-medium">Total Klaim</div>
         <div id="claimsListStatTotal" class="text-2xl font-bold text-slate-900 mt-1">0</div>
@@ -276,7 +276,7 @@
     </div>
 
     <!-- PENCARIAN & FILTER TAB (SIMPEL) -->
-    <div class="bg-white p-3 rounded-xl border border-slate-200 flex flex-col sm:flex-row gap-3 justify-between items-center">
+    <div id="claimFilters" class="bg-white p-3 rounded-xl border border-slate-200 flex flex-col sm:flex-row gap-3 justify-between items-center">
       
       <!-- Tab Status Filter -->
       <div class="flex items-center space-x-1 bg-slate-100 p-1 rounded-lg w-full sm:w-auto text-xs">
@@ -308,14 +308,14 @@
       
       <div class="px-5 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50/50">
         <div class="font-semibold text-xs text-slate-700 uppercase tracking-wide">
-          Daftar Pengajuan Garansi
+          <span id="claimsTableTitle">Daftar Pengajuan Garansi</span>
         </div>
         <div id="tableCount" class="text-xs text-slate-500 font-medium">
           0 Data
         </div>
       </div>
 
-      <div class="px-4 py-2 border-b border-slate-100 flex items-center gap-2 sm:gap-3">
+      <div id="claimsTableScrollTools" class="px-4 py-2 border-b border-slate-100 flex items-center gap-2 sm:gap-3">
         <span class="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
           <i class="fa-solid fa-arrows-left-right mr-1"></i>Geser tabel
         </span>
@@ -335,7 +335,7 @@
 
       <div id="claimsTableScrollContainer" class="overflow-x-auto">
         <table class="w-full text-left border-collapse text-xs">
-          <thead>
+          <thead id="claimsTableHead">
             <tr class="bg-slate-50 text-slate-500 uppercase text-[11px] font-semibold border-b border-slate-200">
               <th class="py-3 px-4">No. Tiket</th>
               <th class="py-3 px-4">Pelanggan</th>
@@ -536,6 +536,7 @@
     let analyticsCharts = {};
     let duplicateInfoByClaim = new WeakMap();
     let activeAdminTab = 'claims';
+    let currentRole = 'admin';
     const PRODUCT_CATEGORY_CHOICES = ['Smartphone', 'Laptop', 'PC AIO', 'Mini PC', 'Tablet'];
     const CUSTOM_CATEGORY_VALUE = '__custom__';
     let currentFilter = 'ALL';
@@ -546,6 +547,30 @@
     let autoRefreshIntervalId = null;
     let countdownIntervalId = null;
     let themeTransitionTimeoutId = null;
+
+    function applyRoleLayout(role) {
+      currentRole = role === 'technician' ? 'technician' : 'admin';
+      const isTechnician = currentRole === 'technician';
+      document.getElementById('roleBadge').textContent = isTechnician ? 'Teknisi' : 'Admin';
+      document.getElementById('themeToggleGroup').classList.toggle('hidden', isTechnician);
+      document.getElementById('adminExportControls').classList.toggle('hidden', isTechnician);
+      document.getElementById('adminTabs').classList.toggle('hidden', isTechnician);
+      document.getElementById('claimsListSummary').classList.toggle('hidden', isTechnician);
+      document.getElementById('claimFilters').classList.toggle('hidden', isTechnician);
+      document.getElementById('claimsTableScrollTools').classList.toggle('hidden', isTechnician);
+      if (isTechnician) {
+        document.title = 'Dashboard Teknisi - VANCARE Advan';
+        document.getElementById('claimsTableTitle').textContent = 'Daftar Pekerjaan Teknisi';
+        document.getElementById('claimsTableHead').innerHTML = `
+          <tr class="bg-slate-50 text-slate-500 uppercase text-[11px] font-semibold border-b border-slate-200">
+            <th class="py-3 px-4">No. Tiket</th>
+            <th class="py-3 px-4">Unit</th>
+            <th class="py-3 px-4 text-center">Foto / Video</th>
+            <th class="py-3 px-4 text-center">Status Klaim</th>
+            <th class="py-3 px-4">Progress Pekerjaan</th>
+          </tr>`;
+      }
+    }
 
     function applyTheme(theme, animate = true) {
       const isDark = theme === 'dark';
@@ -830,6 +855,13 @@
     }
 
     document.addEventListener('click', e => {
+      const technicianSaveButton = e.target.closest('[data-technician-save]');
+      if (technicianSaveButton) {
+        e.preventDefault();
+        saveTechnicianProgress(technicianSaveButton);
+        return;
+      }
+
       const productActionButton = e.target.closest('[data-product-action]');
       if (productActionButton) {
         e.preventDefault();
@@ -894,6 +926,11 @@
           window.location.replace('/login');
           return;
         }
+        if (!verifyData.user || !['admin', 'technician'].includes(verifyData.user.role)) {
+          await doLogout();
+          return;
+        }
+        applyRoleLayout(verifyData.user.role);
         // Tampilkan username di header
         const userStr = localStorage.getItem('vancare_admin_user');
         if (userStr) {
@@ -908,7 +945,7 @@
       }
       // Auth OK - muat data lalu aktifkan refresh live.
       await loadClaimsData();
-      await loadProductsData();
+      if (currentRole === 'admin') await loadProductsData();
       startAutoRefresh();
 
       document.addEventListener('visibilitychange', () => {
@@ -1433,6 +1470,11 @@
     window.addEventListener('resize', syncClaimsTableScroll);
 
     function renderTable() {
+      if (currentRole === 'technician') {
+        renderTechnicianTable();
+        return;
+      }
+
       const tbody = document.getElementById('claimsTableBody');
       const tableCount = document.getElementById('tableCount');
 
@@ -1612,6 +1654,68 @@
       requestAnimationFrame(syncClaimsTableScroll);
     }
 
+    function renderTechnicianTable() {
+      const tbody = document.getElementById('claimsTableBody');
+      const tableCount = document.getElementById('tableCount');
+      const claims = allClaims.filter(claim => claim.status === 'APPROVED');
+      tableCount.textContent = `${claims.length} Pekerjaan`;
+
+      if (claims.length === 0) {
+        tbody.innerHTML = `
+          <tr><td colspan="5" class="py-8 text-center text-slate-400">
+            Belum ada pekerjaan klaim yang disetujui.
+          </td></tr>`;
+        return;
+      }
+
+      const statuses = ['Klaim Masuk', 'Dalam Pemeriksaan Teknisi', 'Masuk Pengiriman', 'Diterima User'];
+      tbody.innerHTML = claims.map(claim => {
+        const mediaCount = { photo: 0, video: 0 };
+        const media = (claim.media_files || []).map(file => {
+          const isPhoto = file.type === 'photo';
+          mediaCount[file.type]++;
+          return renderMediaFileLink(
+            file.fileId,
+            file.localUrl,
+            `${isPhoto ? 'Foto' : 'Video'} ${mediaCount[file.type]}`,
+            'inline-flex items-center gap-1 text-slate-700 hover:text-brand-pink bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded text-[11px] transition',
+            isPhoto ? 'Lihat foto bukti' : 'Lihat video bukti',
+            isPhoto ? 'fa-regular fa-image text-brand-pink' : 'fa-solid fa-film text-purple-600'
+          );
+        }).filter(Boolean);
+        const workflowStatus = statuses.includes(claim.internal_status) ? claim.internal_status : statuses[0];
+        const options = statuses.map(status =>
+          `<option value="${escapeHtml(status)}" ${status === workflowStatus ? 'selected' : ''} ${getWorkflowRestriction(claim, status) ? 'disabled' : ''}>${escapeHtml(status)}</option>`
+        ).join('');
+
+        return `
+          <tr class="border-b border-slate-100">
+            <td class="py-3 px-4">
+              <div class="font-semibold text-slate-900">${escapeHtml(claim.ticket_number || '-')}</div>
+              <div class="mt-1 text-[10px] text-slate-400">Diperbarui ${escapeHtml(formatReceivedAt(claim.status_updated_at))}</div>
+            </td>
+            <td class="py-3 px-4">
+              <div class="font-medium text-slate-800">${escapeHtml(claim.product_category || '')} ${escapeHtml(claim.product_name || '')}</div>
+              <div class="text-[10px] font-mono text-slate-500">SN: ${escapeHtml(claim.serial_number || '-')}</div>
+            </td>
+            <td class="py-3 px-4">
+              <div class="flex flex-wrap justify-center gap-1.5">${media.length ? media.join('') : '<span class="text-slate-400">Tidak ada lampiran</span>'}</div>
+            </td>
+            <td class="py-3 px-4 text-center">
+              <span class="inline-block rounded-full px-2 py-1 text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Disetujui</span>
+            </td>
+            <td class="py-3 px-4 min-w-64">
+              <label class="block text-[10px] font-semibold text-slate-500 mb-1">Tahapan pekerjaan</label>
+              <select data-technician-status class="w-full rounded-md border border-slate-200 px-2 py-1.5 text-xs">${options}</select>
+              <textarea data-technician-note maxlength="5000" rows="2" class="mt-2 w-full rounded-md border border-slate-200 px-2 py-1.5 text-xs" placeholder="Catatan hasil pemeriksaan / pekerjaan">${escapeHtml(claim.technician_note || '')}</textarea>
+              <button type="button" data-technician-save="${escapeHtml(claim.id)}" class="mt-1 bg-brand-pink hover:bg-brand-pink-hover text-white font-semibold px-3 py-1.5 rounded-md text-[11px] transition">
+                Simpan progress
+              </button>
+            </td>
+          </tr>`;
+      }).join('');
+    }
+
     function renderInternalStatusBadge(status) {
       const classes = {
         'Klaim Masuk': 'bg-blue-50 text-blue-700 border-blue-200',
@@ -1672,6 +1776,29 @@
       if (index !== -1) allClaims[index] = result.claim;
       renderTable();
       return result.claim;
+    }
+
+    async function saveTechnicianProgress(button) {
+      const row = button.closest('tr');
+      const claimId = button.dataset.technicianSave;
+      if (!row || !claimId) return;
+
+      button.disabled = true;
+      button.textContent = 'Menyimpan...';
+      try {
+        const claim = await persistInternalWorkflow(claimId, {
+          internal_status: row.querySelector('[data-technician-status]').value,
+          technician_note: row.querySelector('[data-technician-note]').value
+        });
+        if (!claim) return;
+        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Progress pekerjaan tersimpan', showConfirmButton: false, timer: 1500 });
+      } catch (error) {
+        Swal.fire({ icon: 'error', title: 'Gagal menyimpan progress', text: error.message });
+        if (button.isConnected) {
+          button.disabled = false;
+          button.textContent = 'Simpan progress';
+        }
+      }
     }
 
     /**

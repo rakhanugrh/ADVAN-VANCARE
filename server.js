@@ -195,9 +195,10 @@ function hasSecureSessionSecret() {
   return typeof JWT_SECRET === 'string' && Buffer.byteLength(JWT_SECRET, 'utf8') >= 32;
 }
 
-function generateAdminToken(username) {
+function generateAdminToken(username, role) {
   const payload = {
     username,
+    role,
     loginDate: getJakartaDateString(),
     exp: Date.now() + 7 * 24 * 60 * 60 * 1000
   };
@@ -223,10 +224,20 @@ function verifyAdminToken(token) {
     if (!payload || typeof payload.username !== 'string' || !payload.username ||
         !Number.isFinite(payload.exp) || Date.now() >= payload.exp) return null;
     if (!payload.loginDate || payload.loginDate !== getJakartaDateString()) return null;
-    return payload;
+    const configuredRole = getConfiguredRole(payload.username);
+    const role = payload.role || configuredRole;
+    if (!configuredRole || role !== configuredRole) return null;
+    return { ...payload, role };
   } catch (e) {
     return null;
   }
+}
+
+function getConfiguredRole(username) {
+  const isAdmin = Boolean(process.env.ADMIN_USERNAME && username === process.env.ADMIN_USERNAME);
+  const isTechnician = Boolean(process.env.TECHNICIAN_USERNAME && username === process.env.TECHNICIAN_USERNAME);
+  if (isAdmin === isTechnician) return null;
+  return isAdmin ? 'admin' : 'technician';
 }
 
 function getCookieValue(req, name) {
@@ -266,6 +277,80 @@ function requireAdminAuth(req, res, next) {
   }
   req.adminUser = session;
   next();
+}
+
+function requireAdminRole(role) {
+  return (req, res, next) => {
+    if (req.adminUser.role !== role) {
+      return res.status(403).json({ success: false, message: 'Akses tidak diizinkan untuk akun ini.' });
+    }
+    next();
+  };
+}
+
+function getTechnicianMediaFiles(claim) {
+  const files = Array.isArray(claim.uploaded_files)
+    ? claim.uploaded_files
+      .filter(file => file && (file.type === 'photo' || file.type === 'video'))
+      .map(file => ({
+        type: file.type,
+        fileId: file.fileId || file.file_id || null,
+        localUrl: typeof (file.webViewLink || file.url) === 'string' &&
+          /^\/uploads\/[A-Za-z0-9_.-]+$/.test(file.webViewLink || file.url)
+          ? file.webViewLink || file.url
+          : null
+      }))
+    : [];
+
+  if (files.length) return files;
+
+  const photoFileId = claim.photo_file_id || claim.drive_file_id || null;
+  const photoUrl = claim.photo_url || claim.drive_file_url || null;
+  const videoFileId = claim.video_file_id || null;
+  const videoUrl = claim.video_url || null;
+  const legacyFiles = [];
+  if (photoFileId || photoUrl) {
+    legacyFiles.push({
+      type: 'photo',
+      fileId: photoFileId,
+      localUrl: typeof photoUrl === 'string' && /^\/uploads\/[A-Za-z0-9_.-]+$/.test(photoUrl) ? photoUrl : null
+    });
+  }
+  if (videoFileId || videoUrl) {
+    legacyFiles.push({
+      type: 'video',
+      fileId: videoFileId,
+      localUrl: typeof videoUrl === 'string' && /^\/uploads\/[A-Za-z0-9_.-]+$/.test(videoUrl) ? videoUrl : null
+    });
+  }
+  return legacyFiles;
+}
+
+function getTechnicianClaimView(claim) {
+  return {
+    id: claim.id,
+    ticket_number: claim.ticket_number,
+    product_category: claim.product_category,
+    product_name: claim.product_name,
+    serial_number: claim.serial_number,
+    status: claim.status,
+    internal_status: claim.internal_status,
+    technician_note: claim.technician_note,
+    status_updated_at: claim.status_updated_at,
+    media_files: getTechnicianMediaFiles(claim)
+  };
+}
+
+function claimHasDriveFile(claim, fileId) {
+  const mediaIds = [
+    claim.photo_file_id,
+    claim.video_file_id,
+    claim.drive_file_id,
+    ...(Array.isArray(claim.uploaded_files)
+      ? claim.uploaded_files.map(file => file && (file.fileId || file.file_id))
+      : [])
+  ];
+  return mediaIds.includes(fileId);
 }
 
 function validateProductText(value, maxLength) {
@@ -400,11 +485,16 @@ app.post(['/api/login', '/api/auth/login', '/api/admin/login'], loginLimiter, as
   const { username, password, captchaToken } = req.body || {};
   const validUser = process.env.ADMIN_USERNAME;
   const validPass = process.env.ADMIN_PASSWORD;
+  const technicianUser = process.env.TECHNICIAN_USERNAME;
+  const technicianPass = process.env.TECHNICIAN_PASSWORD;
+  const hasTechnicianUsername = Boolean(technicianUser);
+  const hasTechnicianPassword = Boolean(technicianPass);
 
-  if (!validUser || !validPass || !hasSecureSessionSecret()) {
+  if (!validUser || !validPass || hasTechnicianUsername !== hasTechnicianPassword ||
+      (hasTechnicianUsername && technicianUser === validUser) || !hasSecureSessionSecret()) {
     return res.status(503).json({
       success: false,
-      message: 'Login admin belum dikonfigurasi dengan aman. Pastikan ADMIN_USERNAME, ADMIN_PASSWORD, dan SESSION_SECRET (minimal 32 karakter) tersedia.'
+      message: 'Kredensial admin/teknisi atau SESSION_SECRET belum dikonfigurasi dengan benar.'
     });
   }
 
@@ -418,11 +508,16 @@ app.post(['/api/login', '/api/auth/login', '/api/admin/login'], loginLimiter, as
     return res.status(err.statusCode || 502).json({ success: false, message: err.message });
   }
 
-  if (username === validUser && password === validPass) {
-    const token = generateAdminToken(username);
+  const role = username === validUser && password === validPass
+    ? 'admin'
+    : username === technicianUser && password === technicianPass
+      ? 'technician'
+      : null;
+  if (role) {
+    const token = generateAdminToken(username, role);
     setAdminSessionCookie(res, req, token);
-    console.log(`[Auth] Login berhasil: ${username}`);
-    return res.json({ success: true, token, user: { username }, adminPath: ADMIN_DASHBOARD_PATH });
+    console.log(`[Auth] Login berhasil: ${username} (${role})`);
+    return res.json({ success: true, token, user: { username, role }, adminPath: ADMIN_DASHBOARD_PATH });
   }
   console.log(`[Auth] Login gagal: ${username}`);
   return res.status(401).json({ success: false, message: 'Username atau password salah.' });
@@ -442,7 +537,7 @@ app.get('/api/auth/verify', (req, res) => {
   return res.json({
     success: true,
     valid: true,
-    user: { username: session.username },
+    user: { username: session.username, role: session.role },
     adminPath: ADMIN_DASHBOARD_PATH
   });
 });
@@ -474,7 +569,7 @@ app.get('/api/products', async (req, res) => {
   }
 });
 
-app.get('/api/admin/products', requireAdminAuth, async (req, res) => {
+app.get('/api/admin/products', requireAdminAuth, requireAdminRole('admin'), async (req, res) => {
   try {
     const data = await getProducts();
     return res.json({ success: true, data });
@@ -483,7 +578,7 @@ app.get('/api/admin/products', requireAdminAuth, async (req, res) => {
   }
 });
 
-app.post('/api/admin/products', requireAdminAuth, async (req, res) => {
+app.post('/api/admin/products', requireAdminAuth, requireAdminRole('admin'), async (req, res) => {
   const category = validateProductText(req.body?.category, 100);
   const model_name = validateProductText(req.body?.model_name, 150);
   if (!category || !model_name) {
@@ -501,7 +596,7 @@ app.post('/api/admin/products', requireAdminAuth, async (req, res) => {
   }
 });
 
-app.patch('/api/admin/products/:id', requireAdminAuth, async (req, res) => {
+app.patch('/api/admin/products/:id', requireAdminAuth, requireAdminRole('admin'), async (req, res) => {
   if (!isValidProductId(req.params.id)) {
     return res.status(400).json({ success: false, message: 'ID produk tidak valid.' });
   }
@@ -542,7 +637,7 @@ app.patch('/api/admin/products/:id', requireAdminAuth, async (req, res) => {
   }
 });
 
-app.delete('/api/admin/products/:id', requireAdminAuth, async (req, res) => {
+app.delete('/api/admin/products/:id', requireAdminAuth, requireAdminRole('admin'), async (req, res) => {
   if (!isValidProductId(req.params.id)) {
     return res.status(400).json({ success: false, message: 'ID produk tidak valid.' });
   }
@@ -876,19 +971,24 @@ app.post('/api/claims', claimLimiter, upload.fields([
 app.get('/api/claims', requireAdminAuth, async (req, res) => {
   try {
     const { status, search } = req.query;
-    let claims = await getAllClaims({ status });
+    let claims = await getAllClaims({
+      status: req.adminUser.role === 'technician' ? 'APPROVED' : status
+    });
 
     if (search && search.trim() !== '') {
       const q = search.toLowerCase().trim();
-      claims = claims.filter(c =>
-        (c.ticket_number && c.ticket_number.toLowerCase().includes(q)) ||
-        (c.customer_name && c.customer_name.toLowerCase().includes(q)) ||
-        (c.customer_email && c.customer_email.toLowerCase().includes(q)) ||
-        (c.product_name && c.product_name.toLowerCase().includes(q)) ||
-        (c.serial_number && c.serial_number.toLowerCase().includes(q)) ||
-        (c.invoice_number && String(c.invoice_number).toLowerCase().includes(q))
+      claims = claims.filter(c => req.adminUser.role === 'technician'
+        ? (c.ticket_number && c.ticket_number.toLowerCase().includes(q)) ||
+          (c.product_name && c.product_name.toLowerCase().includes(q))
+        : (c.ticket_number && c.ticket_number.toLowerCase().includes(q)) ||
+          (c.customer_name && c.customer_name.toLowerCase().includes(q)) ||
+          (c.customer_email && c.customer_email.toLowerCase().includes(q)) ||
+          (c.product_name && c.product_name.toLowerCase().includes(q)) ||
+          (c.serial_number && c.serial_number.toLowerCase().includes(q)) ||
+          (c.invoice_number && String(c.invoice_number).toLowerCase().includes(q))
       );
     }
+    if (req.adminUser.role === 'technician') claims = claims.map(getTechnicianClaimView);
 
     return res.json({
       success: true,
@@ -917,6 +1017,12 @@ app.get('/api/claims/:id', requireAdminAuth, async (req, res) => {
         message: 'Klaim tidak ditemukan'
       });
     }
+    if (req.adminUser.role === 'technician') {
+      if (claim.status !== 'APPROVED') {
+        return res.status(404).json({ success: false, message: 'Klaim tidak ditemukan.' });
+      }
+      return res.json({ success: true, data: getTechnicianClaimView(claim) });
+    }
     return res.json({
       success: true,
       data: claim
@@ -942,6 +1048,10 @@ app.patch('/api/admin/claims/:id/internal-status', requireAdminAuth, async (req,
   ];
   const { internal_status, technician_note, tracking_number } = req.body || {};
 
+  if (req.adminUser.role === 'technician' &&
+      Object.keys(req.body || {}).some(field => !['internal_status', 'technician_note'].includes(field))) {
+    return res.status(403).json({ success: false, message: 'Teknisi hanya dapat memperbarui tahapan dan catatan teknisi.' });
+  }
   if (!allowedStatuses.includes(internal_status)) {
     return res.status(400).json({ success: false, message: 'Tahapan status internal tidak valid.' });
   }
@@ -967,7 +1077,10 @@ app.patch('/api/admin/claims/:id/internal-status', requireAdminAuth, async (req,
     if (!claim) {
       return res.status(404).json({ success: false, message: 'Klaim tidak ditemukan.' });
     }
-    return res.json({ success: true, claim });
+    return res.json({
+      success: true,
+      claim: req.adminUser.role === 'technician' ? getTechnicianClaimView(claim) : claim
+    });
   } catch (error) {
     if (!error.statusCode || error.statusCode >= 500) {
       console.error('[Admin API] Gagal memperbarui workflow internal:', error.message);
@@ -984,7 +1097,7 @@ app.patch('/api/admin/claims/:id/internal-status', requireAdminAuth, async (req,
  * TOMBOL "SEKALI KLIK APPROVE"
  * Mengubah status klaim menjadi APPROVED dan mengirim email instruksi servis resmi ke pelanggan
  */
-app.post('/api/claims/:id/approve', requireAdminAuth, async (req, res) => {
+app.post('/api/claims/:id/approve', requireAdminAuth, requireAdminRole('admin'), async (req, res) => {
   try {
     const { notes } = req.body || {};
     const id = req.params.id;
@@ -1023,7 +1136,7 @@ app.post('/api/claims/:id/approve', requireAdminAuth, async (req, res) => {
  * 5. POST /api/claims/:id/reject
  * Menolak klaim garansi dengan alasan & kirim email notifikasi ke pelanggan
  */
-app.post('/api/claims/:id/reject', requireAdminAuth, async (req, res) => {
+app.post('/api/claims/:id/reject', requireAdminAuth, requireAdminRole('admin'), async (req, res) => {
   try {
     const { reason } = req.body || {};
     const id = req.params.id;
@@ -1063,7 +1176,7 @@ app.post('/api/claims/:id/reject', requireAdminAuth, async (req, res) => {
  * 6. GET /api/stats
  * Statistik ringkas untuk widget KPI Admin Dashboard
  */
-app.get('/api/stats', requireAdminAuth, async (req, res) => {
+app.get('/api/stats', requireAdminAuth, requireAdminRole('admin'), async (req, res) => {
   try {
     const stats = await getStats();
     return res.json({
@@ -1082,7 +1195,7 @@ app.get('/api/stats', requireAdminAuth, async (req, res) => {
  * 7. POST /api/admin/import-csv
  * Import data klaim secara massal dari file CSV ke database
  */
-app.post('/api/admin/import-csv', requireAdminAuth, csvUpload.single('file'), async (req, res) => {
+app.post('/api/admin/import-csv', requireAdminAuth, requireAdminRole('admin'), csvUpload.single('file'), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ success: false, message: 'Tidak ada file CSV yang diunggah.' });
   }
@@ -1217,6 +1330,12 @@ app.get('/api/admin/drive/:fileId', requireAdminAuth, async (req, res) => {
   }
 
   try {
+    if (req.adminUser.role === 'technician') {
+      const approvedClaims = await getAllClaims({ status: 'APPROVED' });
+      if (!approvedClaims.some(claim => claimHasDriveFile(claim, fileId))) {
+        return res.status(404).json({ success: false, message: 'Lampiran tidak ditemukan.' });
+      }
+    }
     const { metadata, stream } = await downloadDriveFile(fileId);
     if (!ALLOWED_CLAIM_MIME_TYPES.includes(metadata.mimeType) ||
         !Number.isSafeInteger(Number(metadata.size)) ||

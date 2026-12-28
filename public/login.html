@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-  <title>Login Admin - VANCARE Advan</title>
+  <title>Login Petugas - VANCARE Advan</title>
   <!-- Favicon -->
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
@@ -116,7 +116,7 @@
           </label>
           <div class="relative">
             <i class="fa-regular fa-user absolute left-3.5 top-3.5 text-zinc-500 text-xs"></i>
-            <input type="text" id="username" name="username" required autocomplete="username" placeholder="Masukkan username admin"
+            <input type="text" id="username" name="username" required autocomplete="username" placeholder="Masukkan username"
               class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#181b28] border border-[#2b3044] focus:ring-1 focus:ring-advan-pink focus:border-advan-pink text-xs text-white placeholder-zinc-500 outline-none transition">
           </div>
         </div>
@@ -265,7 +265,9 @@
           Swal.fire({
             icon: 'success',
             title: 'Login Berhasil',
-            text: 'Selamat datang di Dashboard Admin VANCARE.',
+            text: result.user.role === 'technician'
+              ? 'Selamat datang di Dashboard Teknisi VANCARE.'
+              : 'Selamat datang di Dashboard Admin VANCARE.',
             background: '#12141e',
             color: '#ffffff',
             showConfirmButton: false,

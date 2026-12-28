@@ -64,9 +64,12 @@ EMAIL_FROM_NAME="VANCARE Advan Customer Care"
 TURNSTILE_SITE_KEY=your_turnstile_site_key
 TURNSTILE_SECRET_KEY=your_turnstile_secret_key
 
-# Kredensial Login Admin Dashboard
+# Kredensial Login Admin dan Teknisi
 ADMIN_USERNAME=nama_pengguna_anda
 ADMIN_PASSWORD=sandi_kuat_anda
+# Kredensial akun teknisi (username harus berbeda dari admin)
+TECHNICIAN_USERNAME=nama_teknisi
+TECHNICIAN_PASSWORD=sandi_teknisi_yang_kuat
 # Isi dengan nilai acak unik minimal 32 karakter
 SESSION_SECRET=
 ADMIN_DASHBOARD_PATH=/vancare-ops-portal-9c2f6d8a4b1e7c3d
@@ -74,6 +77,7 @@ ADMIN_DASHBOARD_PATH=/vancare-ops-portal-9c2f6d8a4b1e7c3d
 
 > **Catatan:** Jika Supabase belum dikonfigurasi, aplikasi memakai penyimpanan lokal untuk pengujian. Jika Supabase sudah dikonfigurasi tetapi gagal menyimpan klaim, API mengembalikan error agar klaim tidak dilaporkan berhasil padahal belum tersimpan.
 > Gunakan `SESSION_SECRET` acak minimal 32 karakter. Dashboard hanya disajikan setelah sesi token valid dan cookie HttpOnly tervalidasi. `ADMIN_DASHBOARD_PATH` dapat diganti dengan satu path khusus sepanjang 16-128 karakter; `/admin` dan `/admin.html` diarahkan ke halaman utama. Path khusus bukan pengganti autentikasi.
+> Akun admin tetap dapat menyetujui/menolak klaim dan mengelola dashboard. Akun teknisi menggunakan `TECHNICIAN_USERNAME` dan `TECHNICIAN_PASSWORD`; akun ini hanya melihat media dan klaim yang sudah disetujui serta memperbarui tahapan/catatan teknisi.
 
 ### 3. Jalankan Server
 ```bash
